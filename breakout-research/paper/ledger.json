@@ -1,0 +1,998 @@
+{
+ "days": {
+  "2026-11-02": {
+   "BTC": {
+    "binance": {
+     "entry": 77482.9,
+     "entry_time": "11:00",
+     "exit": 76770.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 91.99449168784236,
+     "missing_bars": 0,
+     "range_hi": 78122.6,
+     "range_lo": 77655.4,
+     "side": "short",
+     "stop": 78122.6,
+     "stop_bp": 82.56015198192269
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2296.29,
+     "entry_time": "10:10",
+     "exit": 2282.06,
+     "exit_reason": "stop",
+     "exit_time": "10:50",
+     "gross_bp": -61.96952475514883,
+     "missing_bars": 0,
+     "range_hi": 2295.89,
+     "range_lo": 2282.06,
+     "side": "long",
+     "stop": 2282.06,
+     "stop_bp": 61.969524755148605
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 94.76,
+     "entry_time": "10:10",
+     "exit": 93.74,
+     "exit_reason": "stop",
+     "exit_time": "10:50",
+     "gross_bp": -107.6403545799931,
+     "missing_bars": 0,
+     "range_hi": 94.6,
+     "range_lo": 93.74,
+     "side": "long",
+     "stop": 93.74,
+     "stop_bp": 107.64035457999263
+    }
+   }
+  },
+  "2026-11-03": {
+   "BTC": {
+    "binance": {
+     "entry": 77580.3,
+     "entry_time": "10:45",
+     "exit": 77842.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 33.745680282237785,
+     "missing_bars": 0,
+     "range_hi": 77468.7,
+     "range_lo": 77091.4,
+     "side": "long",
+     "stop": 77091.4,
+     "stop_bp": 63.01857559200064
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2294.46,
+     "entry_time": "10:45",
+     "exit": 2282.71,
+     "exit_reason": "stop",
+     "exit_time": "15:10",
+     "gross_bp": -51.21030656450753,
+     "missing_bars": 0,
+     "range_hi": 2292.98,
+     "range_lo": 2282.71,
+     "side": "long",
+     "stop": 2282.71,
+     "stop_bp": 51.210306564507555
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 93.02,
+     "entry_time": "10:25",
+     "exit": 93.63,
+     "exit_reason": "stop",
+     "exit_time": "10:40",
+     "gross_bp": -65.5772952053324,
+     "missing_bars": 0,
+     "range_hi": 93.63,
+     "range_lo": 93.05,
+     "side": "short",
+     "stop": 93.63,
+     "stop_bp": 65.57729520533213
+    }
+   }
+  },
+  "2026-11-04": {
+   "BTC": {
+    "binance": {
+     "entry": 80138.5,
+     "entry_time": "10:05",
+     "exit": 80099.2,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -4.904009932804598,
+     "missing_bars": 0,
+     "range_hi": 79644.0,
+     "range_lo": 78286.6,
+     "side": "long",
+     "stop": 78286.6,
+     "stop_bp": 231.08742988700737
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2439.49,
+     "entry_time": "10:05",
+     "exit": 2419.69,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -81.16450569586209,
+     "missing_bars": 0,
+     "range_hi": 2387.76,
+     "range_lo": 2315.31,
+     "side": "long",
+     "stop": 2315.31,
+     "stop_bp": 509.0408241066774
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 97.37,
+     "entry_time": "10:05",
+     "exit": 94.83,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -260.8606346924114,
+     "missing_bars": 0,
+     "range_hi": 95.66,
+     "range_lo": 92.82,
+     "side": "long",
+     "stop": 92.82,
+     "stop_bp": 467.28971962616936
+    }
+   }
+  },
+  "2026-11-05": {
+   "BTC": {
+    "binance": {
+     "entry": 77810.6,
+     "entry_time": "10:05",
+     "exit": 76200.8,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 206.8869794089756,
+     "missing_bars": 0,
+     "range_hi": 79605.9,
+     "range_lo": 78011.0,
+     "side": "short",
+     "stop": 79605.9,
+     "stop_bp": 230.7269189544854
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2327.67,
+     "entry_time": "10:05",
+     "exit": 2249.58,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 335.4857002925682,
+     "missing_bars": 0,
+     "range_hi": 2389.39,
+     "range_lo": 2333.0,
+     "side": "short",
+     "stop": 2389.39,
+     "stop_bp": 265.1578617243845
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 92.3,
+     "entry_time": "10:05",
+     "exit": 89.99,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 250.27085590465848,
+     "missing_bars": 0,
+     "range_hi": 95.51,
+     "range_lo": 92.54,
+     "side": "short",
+     "stop": 95.51,
+     "stop_bp": 347.77898158179937
+    }
+   }
+  },
+  "2026-11-06": {
+   "BTC": {
+    "binance": {
+     "entry": 75059.9,
+     "entry_time": "10:05",
+     "exit": 76123.3,
+     "exit_reason": "stop",
+     "exit_time": "12:05",
+     "gross_bp": -141.67351675128836,
+     "missing_bars": 0,
+     "range_hi": 76123.3,
+     "range_lo": 75270.5,
+     "side": "short",
+     "stop": 76123.3,
+     "stop_bp": 141.67351675128916
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2216.86,
+     "entry_time": "10:05",
+     "exit": 2228.65,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -53.18333137861675,
+     "missing_bars": 0,
+     "range_hi": 2244.89,
+     "range_lo": 2217.33,
+     "side": "short",
+     "stop": 2244.89,
+     "stop_bp": 126.44009996120523
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 89.71,
+     "entry_time": "12:50",
+     "exit": 89.92,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -23.408761565044678,
+     "missing_bars": 0,
+     "range_hi": 91.58,
+     "range_lo": 89.77,
+     "side": "short",
+     "stop": 91.58,
+     "stop_bp": 208.44944822204934
+    }
+   }
+  },
+  "2026-11-09": {
+   "BTC": {
+    "binance": {
+     "entry": 75196.7,
+     "entry_time": "10:20",
+     "exit": 74845.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -46.757371001652224,
+     "missing_bars": 0,
+     "range_hi": 75061.7,
+     "range_lo": 74329.0,
+     "side": "long",
+     "stop": 74329.0,
+     "stop_bp": 115.39070198559207
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2138.46,
+     "entry_time": "10:35",
+     "exit": 2128.9,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -44.70506813314179,
+     "missing_bars": 0,
+     "range_hi": 2137.88,
+     "range_lo": 2113.22,
+     "side": "long",
+     "stop": 2113.22,
+     "stop_bp": 118.02886189126866
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 87.71,
+     "entry_time": "10:20",
+     "exit": 86.77,
+     "exit_reason": "stop",
+     "exit_time": "11:25",
+     "gross_bp": -107.1713601641766,
+     "missing_bars": 0,
+     "range_hi": 87.69,
+     "range_lo": 86.77,
+     "side": "long",
+     "stop": 86.77,
+     "stop_bp": 107.17136016417714
+    }
+   }
+  },
+  "2026-11-10": {
+   "BTC": {
+    "binance": {
+     "entry": 74595.0,
+     "entry_time": "10:05",
+     "exit": 73573.0,
+     "exit_reason": "stop",
+     "exit_time": "10:35",
+     "gross_bp": -137.00650177625894,
+     "missing_bars": 0,
+     "range_hi": 74373.1,
+     "range_lo": 73573.0,
+     "side": "long",
+     "stop": 73573.0,
+     "stop_bp": 137.00650177625846
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2052.86,
+     "entry_time": "10:35",
+     "exit": 2058.5,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -27.473865728786517,
+     "missing_bars": 0,
+     "range_hi": 2086.71,
+     "range_lo": 2057.13,
+     "side": "short",
+     "stop": 2086.71,
+     "stop_bp": 164.89190690061622
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 84.8,
+     "entry_time": "10:10",
+     "exit": 83.41,
+     "exit_reason": "stop",
+     "exit_time": "10:30",
+     "gross_bp": -163.9150943396228,
+     "missing_bars": 0,
+     "range_hi": 84.71,
+     "range_lo": 83.41,
+     "side": "long",
+     "stop": 83.41,
+     "stop_bp": 163.9150943396227
+    }
+   }
+  },
+  "2026-11-11": {
+   "BTC": {
+    "binance": {
+     "entry": 74003.1,
+     "entry_time": "10:35",
+     "exit": 74644.2,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 86.63150597745029,
+     "missing_bars": 0,
+     "range_hi": 73815.7,
+     "range_lo": 73357.9,
+     "side": "long",
+     "stop": 73357.9,
+     "stop_bp": 87.18553682210768
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2060.2,
+     "entry_time": "10:15",
+     "exit": 2081.24,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 102.1260071837693,
+     "missing_bars": 0,
+     "range_hi": 2059.89,
+     "range_lo": 2043.18,
+     "side": "long",
+     "stop": 2043.18,
+     "stop_bp": 82.61333851082301
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 83.62,
+     "entry_time": "10:25",
+     "exit": 84.46,
+     "exit_reason": "stop",
+     "exit_time": "10:30",
+     "gross_bp": -100.45443673762034,
+     "missing_bars": 0,
+     "range_hi": 84.46,
+     "range_lo": 83.78,
+     "side": "short",
+     "stop": 84.46,
+     "stop_bp": 100.4544367376213
+    }
+   }
+  },
+  "2026-11-12": {
+   "BTC": {
+    "binance": {
+     "missing_bars": 0,
+     "range_hi": 72251.9,
+     "range_lo": 71252.8,
+     "side": null
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 2023.86,
+     "entry_time": "11:10",
+     "exit": 2015.93,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -39.182552152816626,
+     "missing_bars": 0,
+     "range_hi": 2016.42,
+     "range_lo": 1989.24,
+     "side": "long",
+     "stop": 1989.24,
+     "stop_bp": 171.05926299249896
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 81.65,
+     "entry_time": "11:00",
+     "exit": 81.3,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -42.86589099816385,
+     "missing_bars": 0,
+     "range_hi": 81.62,
+     "range_lo": 80.62,
+     "side": "long",
+     "stop": 80.62,
+     "stop_bp": 126.1481935088795
+    }
+   }
+  },
+  "2026-11-13": {
+   "BTC": {
+    "binance": {
+     "entry": 68757.1,
+     "entry_time": "10:05",
+     "exit": 68886.2,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -18.77624274438494,
+     "missing_bars": 0,
+     "range_hi": 69461.0,
+     "range_lo": 68830.0,
+     "side": "short",
+     "stop": 69461.0,
+     "stop_bp": 102.37488201218406
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1941.01,
+     "entry_time": "10:05",
+     "exit": 1947.69,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -34.41507256531473,
+     "missing_bars": 0,
+     "range_hi": 1972.36,
+     "range_lo": 1945.32,
+     "side": "short",
+     "stop": 1972.36,
+     "stop_bp": 161.51385103631569
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 80.23,
+     "entry_time": "10:05",
+     "exit": 79.96,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 33.653246915120725,
+     "missing_bars": 0,
+     "range_hi": 81.78,
+     "range_lo": 80.66,
+     "side": "short",
+     "stop": 81.78,
+     "stop_bp": 193.19456562383112
+    }
+   }
+  },
+  "2026-11-16": {
+   "BTC": {
+    "binance": {
+     "entry": 64331.5,
+     "entry_time": "10:15",
+     "exit": 65029.4,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -108.48495682519443,
+     "missing_bars": 0,
+     "range_hi": 65679.2,
+     "range_lo": 64389.7,
+     "side": "short",
+     "stop": 65679.2,
+     "stop_bp": 209.49301664037012
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1814.65,
+     "entry_time": "10:10",
+     "exit": 1819.97,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -29.31694817182251,
+     "missing_bars": 0,
+     "range_hi": 1866.21,
+     "range_lo": 1819.37,
+     "side": "short",
+     "stop": 1866.21,
+     "stop_bp": 284.1319262667729
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 70.98,
+     "entry_time": "10:05",
+     "exit": 71.37,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -54.94505494505475,
+     "missing_bars": 0,
+     "range_hi": 72.9,
+     "range_lo": 71.13,
+     "side": "short",
+     "stop": 72.9,
+     "stop_bp": 270.4987320371938
+    }
+   }
+  },
+  "2026-11-17": {
+   "BTC": {
+    "binance": {
+     "entry": 64573.7,
+     "entry_time": "10:10",
+     "exit": 63973.6,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 92.9325716197149,
+     "missing_bars": 0,
+     "range_hi": 65425.5,
+     "range_lo": 64768.1,
+     "side": "short",
+     "stop": 65425.5,
+     "stop_bp": 131.91128896129584
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1799.09,
+     "entry_time": "10:10",
+     "exit": 1800.01,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -5.113696368719278,
+     "missing_bars": 0,
+     "range_hi": 1832.56,
+     "range_lo": 1806.18,
+     "side": "short",
+     "stop": 1832.56,
+     "stop_bp": 186.03849724027162
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 73.02,
+     "entry_time": "10:10",
+     "exit": 73.08,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -8.216926869351049,
+     "missing_bars": 0,
+     "range_hi": 74.29,
+     "range_lo": 73.35,
+     "side": "short",
+     "stop": 74.29,
+     "stop_bp": 173.924952067928
+    }
+   }
+  },
+  "2026-11-18": {
+   "BTC": {
+    "binance": {
+     "entry": 63031.1,
+     "entry_time": "10:50",
+     "exit": 62609.0,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 66.96694171607342,
+     "missing_bars": 0,
+     "range_hi": 64062.6,
+     "range_lo": 63038.9,
+     "side": "short",
+     "stop": 64062.6,
+     "stop_bp": 163.64937308725374
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1752.25,
+     "entry_time": "11:20",
+     "exit": 1753.49,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -7.07661577971086,
+     "missing_bars": 0,
+     "range_hi": 1797.28,
+     "range_lo": 1755.0,
+     "side": "short",
+     "stop": 1797.28,
+     "stop_bp": 256.98387787130815
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 73.23,
+     "entry_time": "10:50",
+     "exit": 73.04,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 25.9456506896083,
+     "missing_bars": 0,
+     "range_hi": 75.03,
+     "range_lo": 73.4,
+     "side": "short",
+     "stop": 75.03,
+     "stop_bp": 245.80090126997092
+    }
+   }
+  },
+  "2026-11-19": {
+   "BTC": {
+    "binance": {
+     "entry": 63250.0,
+     "entry_time": "10:20",
+     "exit": 62099.8,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 181.8498023715409,
+     "missing_bars": 0,
+     "range_hi": 64030.1,
+     "range_lo": 63433.2,
+     "side": "short",
+     "stop": 64030.1,
+     "stop_bp": 123.33596837944641
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1788.02,
+     "entry_time": "10:20",
+     "exit": 1760.35,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 154.75218398004586,
+     "missing_bars": 0,
+     "range_hi": 1814.85,
+     "range_lo": 1794.06,
+     "side": "short",
+     "stop": 1814.85,
+     "stop_bp": 150.05424995246096
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 74.47,
+     "entry_time": "10:20",
+     "exit": 73.03,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 193.36645629112414,
+     "missing_bars": 0,
+     "range_hi": 75.63,
+     "range_lo": 74.74,
+     "side": "short",
+     "stop": 75.63,
+     "stop_bp": 155.76742312340494
+    }
+   }
+  },
+  "2026-11-20": {
+   "BTC": {
+    "binance": {
+     "entry": 61203.3,
+     "entry_time": "10:10",
+     "exit": 58440.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 451.4789235220984,
+     "missing_bars": 0,
+     "range_hi": 62120.0,
+     "range_lo": 61314.4,
+     "side": "short",
+     "stop": 62120.0,
+     "stop_bp": 149.77950535346903
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1721.77,
+     "entry_time": "10:10",
+     "exit": 1601.0,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 701.4293430597585,
+     "missing_bars": 0,
+     "range_hi": 1757.82,
+     "range_lo": 1723.43,
+     "side": "short",
+     "stop": 1757.82,
+     "stop_bp": 209.37755913972222
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 70.19,
+     "entry_time": "10:10",
+     "exit": 67.45,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 390.368998432824,
+     "missing_bars": 0,
+     "range_hi": 71.6,
+     "range_lo": 70.42,
+     "side": "short",
+     "stop": 71.6,
+     "stop_bp": 200.88331671178184
+    }
+   }
+  },
+  "2026-11-23": {
+   "BTC": {
+    "binance": {
+     "entry": 62513.5,
+     "entry_time": "11:05",
+     "exit": 61206.6,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 209.0588432898499,
+     "missing_bars": 0,
+     "range_hi": 64312.9,
+     "range_lo": 62588.3,
+     "side": "short",
+     "stop": 64312.9,
+     "stop_bp": 287.84182616554847
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1770.16,
+     "entry_time": "10:55",
+     "exit": 1724.39,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 258.56419758665925,
+     "missing_bars": 0,
+     "range_hi": 1835.68,
+     "range_lo": 1770.3,
+     "side": "short",
+     "stop": 1835.68,
+     "stop_bp": 370.1360329009806
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 75.98,
+     "entry_time": "10:15",
+     "exit": 72.78,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 421.16346406949276,
+     "missing_bars": 0,
+     "range_hi": 78.07,
+     "range_lo": 76.02,
+     "side": "short",
+     "stop": 78.07,
+     "stop_bp": 275.07238747038554
+    }
+   }
+  },
+  "2026-11-24": {
+   "BTC": {
+    "binance": {
+     "entry": 59948.8,
+     "entry_time": "10:15",
+     "exit": 59752.6,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 32.72792783175049,
+     "missing_bars": 0,
+     "range_hi": 60675.7,
+     "range_lo": 60029.0,
+     "side": "short",
+     "stop": 60675.7,
+     "stop_bp": 121.25346962741442
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1680.7,
+     "entry_time": "10:15",
+     "exit": 1675.41,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 31.47498066281895,
+     "missing_bars": 0,
+     "range_hi": 1704.97,
+     "range_lo": 1681.63,
+     "side": "short",
+     "stop": 1704.97,
+     "stop_bp": 144.40411733206392
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 69.25,
+     "entry_time": "10:15",
+     "exit": 69.29,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -5.776173285199082,
+     "missing_bars": 0,
+     "range_hi": 70.39,
+     "range_lo": 69.36,
+     "side": "short",
+     "stop": 70.39,
+     "stop_bp": 164.6209386281589
+    }
+   }
+  },
+  "2026-11-25": {
+   "BTC": {
+    "binance": {
+     "entry": 58582.7,
+     "entry_time": "10:05",
+     "exit": 60243.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 283.42838414753936,
+     "missing_bars": 0,
+     "range_hi": 58265.0,
+     "range_lo": 57256.5,
+     "side": "long",
+     "stop": 57256.5,
+     "stop_bp": 226.38082573865614
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1662.01,
+     "entry_time": "10:05",
+     "exit": 1689.37,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 164.61994813508963,
+     "missing_bars": 0,
+     "range_hi": 1647.27,
+     "range_lo": 1608.0,
+     "side": "long",
+     "stop": 1608.0,
+     "stop_bp": 324.96796048158546
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 67.85,
+     "entry_time": "10:05",
+     "exit": 70.59,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 403.83198231392913,
+     "missing_bars": 0,
+     "range_hi": 67.49,
+     "range_lo": 65.77,
+     "side": "long",
+     "stop": 65.77,
+     "stop_bp": 306.5585851142223
+    }
+   }
+  },
+  "2026-11-26": {
+   "BTC": {
+    "binance": {
+     "entry": 60358.5,
+     "entry_time": "10:05",
+     "exit": 60739.0,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -63.0400026508271,
+     "missing_bars": 0,
+     "range_hi": 60929.8,
+     "range_lo": 60674.1,
+     "side": "short",
+     "stop": 60929.8,
+     "stop_bp": 94.65112618769567
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1682.87,
+     "entry_time": "10:05",
+     "exit": 1706.84,
+     "exit_reason": "stop",
+     "exit_time": "14:40",
+     "gross_bp": -142.43524455246126,
+     "missing_bars": 0,
+     "range_hi": 1706.84,
+     "range_lo": 1695.76,
+     "side": "short",
+     "stop": 1706.84,
+     "stop_bp": 142.43524455246114
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 70.5,
+     "entry_time": "10:05",
+     "exit": 71.49,
+     "exit_reason": "stop",
+     "exit_time": "13:25",
+     "gross_bp": -140.42553191489392,
+     "missing_bars": 0,
+     "range_hi": 71.49,
+     "range_lo": 70.96,
+     "side": "short",
+     "stop": 71.49,
+     "stop_bp": 140.4255319148929
+    }
+   }
+  },
+  "2026-11-27": {
+   "BTC": {
+    "binance": {
+     "entry": 59052.0,
+     "entry_time": "10:05",
+     "exit": 59772.6,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -122.02804308067527,
+     "missing_bars": 0,
+     "range_hi": 61415.0,
+     "range_lo": 59053.8,
+     "side": "short",
+     "stop": 61415.0,
+     "stop_bp": 400.155794892637
+    }
+   },
+   "ETH": {
+    "binance": {
+     "entry": 1643.14,
+     "entry_time": "10:05",
+     "exit": 1666.67,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -143.20143140572395,
+     "missing_bars": 0,
+     "range_hi": 1723.0,
+     "range_lo": 1650.86,
+     "side": "short",
+     "stop": 1723.0,
+     "stop_bp": 486.02066774590054
+    }
+   },
+   "SOL": {
+    "binance": {
+     "entry": 70.55,
+     "entry_time": "10:05",
+     "exit": 71.93,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -195.60595322466457,
+     "missing_bars": 0,
+     "range_hi": 73.01,
+     "range_lo": 70.6,
+     "side": "short",
+     "stop": 73.01,
+     "stop_bp": 348.68887313961847
+    }
+   }
+  }
+ },
+ "rule": "Paper test of the crypto US-open breakout. Rule frozen from the backtest (breakout.py / robust.py), not tuned:\n\n  Coins     BTC, ETH, SOL, equal weight. Weekdays only (same as the backtest).\n  Range     high/low of the 5-minute bars from 9:30 to 10:00 ET (first 30 minutes).\n  Entry     first 5-minute bar after 10:00 that CLOSES outside the range, at that close, in the breakout direction.\n            One trade per coin per day. No entry on the last bar (15:55).\n  Stop      other side of the range. If a bar opens past the stop, exit at that open, else at the stop.\n  Exit      16:00 ET close if the stop was not hit.\n  Costs     reported gross and at 2 / 5 / 10 bp round trip (fees + spread; check your venue's real fees).",
+ "updated": "2026-11-30 10:29 ET"
+}
