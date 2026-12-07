@@ -1346,6 +1346,20 @@
   },
   "2026-12-04": {
    "BTC": {
+    "binance": {
+     "entry": 50933.9,
+     "entry_time": "10:25",
+     "exit": 48764.1,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 426.00311383970245,
+     "missing_bars": 0,
+     "range_hi": 52169.5,
+     "range_lo": 51022.0,
+     "side": "short",
+     "stop": 52169.5,
+     "stop_bp": 242.5889240761062
+    },
     "yahoo": {
      "entry": 50889.8515625,
      "entry_time": "10:25",
@@ -1362,6 +1376,20 @@
     }
    },
    "ETH": {
+    "binance": {
+     "entry": 1553.56,
+     "entry_time": "11:35",
+     "exit": 1538.01,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 100.0926903370325,
+     "missing_bars": 0,
+     "range_hi": 1597.54,
+     "range_lo": 1554.46,
+     "side": "short",
+     "stop": 1597.54,
+     "stop_bp": 283.09173768634633
+    },
     "yahoo": {
      "entry": 1553.510009765625,
      "entry_time": "10:30",
@@ -1378,6 +1406,20 @@
     }
    },
    "SOL": {
+    "binance": {
+     "entry": 64.36,
+     "entry_time": "10:25",
+     "exit": 62.28,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 323.18210068365437,
+     "missing_bars": 0,
+     "range_hi": 66.14,
+     "range_lo": 64.5,
+     "side": "short",
+     "stop": 66.14,
+     "stop_bp": 276.56929770043524
+    },
     "yahoo": {
      "entry": 64.29000091552734,
      "entry_time": "10:25",
@@ -1393,8 +1435,58 @@
      "stop_bp": 258.20438778589613
     }
    }
+  },
+  "2026-12-07": {
+   "BTC": {
+    "yahoo": {
+     "entry": 47207.23828125,
+     "entry_time": "10:05",
+     "exit": 47666.19140625,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": 97.22092240720848,
+     "missing_bars": 0,
+     "range_hi": 46748.0390625,
+     "range_lo": 46070.69140625,
+     "side": "long",
+     "stop": 46070.69140625,
+     "stop_bp": 240.75690855472456
+    }
+   },
+   "ETH": {
+    "yahoo": {
+     "entry": 1464.719970703125,
+     "entry_time": "10:05",
+     "exit": 1456.3199462890625,
+     "exit_reason": "close",
+     "exit_time": "16:00",
+     "gross_bp": -57.34901265823655,
+     "missing_bars": 0,
+     "range_hi": 1457.739990234375,
+     "range_lo": 1438.260009765625,
+     "side": "long",
+     "stop": 1438.260009765625,
+     "stop_bp": 180.64859813987616
+    }
+   },
+   "SOL": {
+    "yahoo": {
+     "entry": 61.58000183105469,
+     "entry_time": "10:05",
+     "exit": 60.130001068115234,
+     "exit_reason": "stop",
+     "exit_time": "11:35",
+     "gross_bp": -235.4661773017719,
+     "missing_bars": 0,
+     "range_hi": 61.02000045776367,
+     "range_lo": 60.130001068115234,
+     "side": "long",
+     "stop": 60.130001068115234,
+     "stop_bp": 235.4661773017714
+    }
+   }
   }
  },
  "rule": "Paper test of the crypto US-open breakout. Rule frozen from the backtest (breakout.py / robust.py), not tuned:\n\n  Coins     BTC, ETH, SOL, equal weight. Weekdays only (same as the backtest).\n  Range     high/low of the 5-minute bars from 9:30 to 10:00 ET (first 30 minutes).\n  Entry     first 5-minute bar after 10:00 that CLOSES outside the range, at that close, in the breakout direction.\n            One trade per coin per day. No entry on the last bar (15:55).\n  Stop      other side of the range. If a bar opens past the stop, exit at that open, else at the stop.\n  Exit      16:00 ET close if the stop was not hit.\n  Costs     reported gross and at 2 / 5 / 10 bp round trip (fees + spread; check your venue's real fees).",
- "updated": "2026-12-04 16:20 ET"
+ "updated": "2026-12-07 16:20 ET"
 }
