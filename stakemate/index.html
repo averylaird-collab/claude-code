@@ -29,7 +29,7 @@ a{color:var(--green)}
 .top .acts{display:flex;flex-wrap:wrap;gap:8px}
 .practice{background:var(--tint);border-bottom:1px solid var(--line);padding:8px max(5vw,16px);font-size:14px;color:var(--soft)}
 .practice b{color:var(--red)}
-main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px);display:grid;gap:24px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px);display:grid;gap:24px;align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.4vw,28px)}
 .card h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
@@ -278,7 +278,7 @@ async function pairGames(a, b, since){
   if (!group.r) qs.set('rated', 'false');
   const r = await fetch(`${LI}/api/games/user/${encodeURIComponent(a)}?${qs}`, {headers: {Accept: 'application/x-ndjson'}});
   if (r.status === 429) throw new Error('rate');
-  if (r.status === 404) return [];
+  if (r.status === 404) throw new Error('user:' + a);
   if (!r.ok) throw new Error('http ' + r.status);
   return (await r.text()).split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
 }
@@ -298,7 +298,9 @@ async function refresh(){
     st.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   } catch (e) {
     st.className = 'status err';
-    st.textContent = e.message === 'rate' ? 'Lichess asked us to slow down. Try again in a minute.' : 'Couldn\'t load games from Lichess. Try Refresh again shortly.';
+    st.textContent = e.message === 'rate' ? 'Lichess asked us to slow down. Try again in a minute.'
+      : e.message.startsWith('user:') ? `Lichess can't find the player "${e.message.slice(5)}". Check the spelling under Edit group.`
+      : 'Couldn\'t load games from Lichess. Try Refresh again shortly.';
   } finally { busy = false; btn.disabled = false; }
 }
 
