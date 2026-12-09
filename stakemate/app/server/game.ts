@@ -1,0 +1,153 @@
+// One live game. The server is the only authority on moves, clocks and results.
+import { Chess } from 'chess.js';
+import { randomBytes } from 'node:crypto';
+import { TIME_CONTROLS, type Color, type GameView, type PlayerView, type TimeControl } from '../shared/protocol.ts';
+
+export const FIRST_MOVE_MS = 30_000; // each side must make its first move within 30 s or the game is aborted
+
+export interface Seat extends PlayerView {}
+export type Result = NonNullable<GameView['result']>;
+export interface Timers { now(): number; set(fn: () => void, ms: number): unknown; clear(h: unknown): void }
+export const realTimers: Timers = { now: () => Date.now(), set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as NodeJS.Timeout) };
+
+export class LiveGame {
+  readonly id = randomBytes(6).toString('base64url');
+  readonly chess = new Chess();
+  readonly moves: string[] = [];
+  readonly sans: string[] = [];
+  readonly tc: (typeof TIME_CONTROLS)[TimeControl];
+  readonly startedAt: number;
+  clocks: { w: number; b: number };
+  lastMoveAt: number;
+  status: 'started' | 'ended' = 'started';
+  result?: Result;
+  reason?: string;
+  drawOffer: Color | null = null;
+  ratingDiff?: { w: number; b: number };
+  private timer: unknown = null;
+
+  constructor(
+    readonly tcKey: TimeControl,
+    readonly white: Seat,
+    readonly black: Seat,
+    readonly source: 'queue' | 'friend',
+    private readonly onChange: (g: LiveGame) => void,
+    private readonly onEnd: (g: LiveGame) => void,
+    private readonly t: Timers = realTimers,
+  ) {
+    this.tc = TIME_CONTROLS[tcKey];
+    this.clocks = { w: this.tc.limit * 1000, b: this.tc.limit * 1000 };
+    this.startedAt = this.lastMoveAt = t.now();
+    this.schedule();
+  }
+
+  get turn(): Color { return this.chess.turn(); }
+  /** Clocks only start once both players have made their first move, as on Lichess. */
+  get clockRunning() { return this.status === 'started' && this.moves.length >= 2; }
+  colorOf(userId: number): Color | null { return userId === this.white.id ? 'w' : userId === this.black.id ? 'b' : null; }
+  hasPlayer(userId: number) { return this.colorOf(userId) !== null; }
+
+  /** Milliseconds left for a side right now. */
+  remaining(c: Color): number {
+    if (this.clockRunning && this.turn === c) return Math.max(0, this.clocks[c] - (this.t.now() - this.lastMoveAt));
+    return this.clocks[c];
+  }
+
+  move(userId: number, uci: string): string | null {
+    if (this.status !== 'started') return 'The game is over.';
+    const c = this.colorOf(userId);
+    if (!c) return 'You are not playing in this game.';
+    if (c !== this.turn) return 'It is not your turn.';
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return 'That move is not valid.';
+    const now = this.t.now();
+    if (this.clockRunning) {
+      this.clocks[c] -= now - this.lastMoveAt;
+      if (this.clocks[c] <= 0) { this.clocks[c] = 0; this.flag(c); return 'Your time ran out.'; }
+    }
+    let mv;
+    try { mv = this.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined }); } catch { mv = null; }
+    if (!mv) return 'That move is not legal.';
+    if (this.moves.length >= 2) this.clocks[c] += this.tc.inc * 1000;
+    this.moves.push(mv.lan); this.sans.push(mv.san);
+    this.lastMoveAt = now;
+    if (this.drawOffer && this.drawOffer !== c) this.drawOffer = null; // moving declines the opponent's offer
+    if (this.chess.isCheckmate()) return this.end(c === 'w' ? '1-0' : '0-1', 'checkmate'), null;
+    if (this.chess.isStalemate()) return this.end('1/2-1/2', 'stalemate'), null;
+    if (this.chess.isInsufficientMaterial()) return this.end('1/2-1/2', 'insufficient material'), null;
+    if (this.chess.isThreefoldRepetition()) return this.end('1/2-1/2', 'threefold repetition'), null;
+    if (this.chess.isDraw()) return this.end('1/2-1/2', 'fifty-move rule'), null;
+    this.schedule();
+    this.onChange(this);
+    return null;
+  }
+
+  resign(userId: number): string | null {
+    const c = this.colorOf(userId);
+    if (!c || this.status !== 'started') return 'Nothing to resign.';
+    if (this.moves.length < 2) return this.abort(userId);
+    this.end(c === 'w' ? '0-1' : '1-0', 'resignation');
+    return null;
+  }
+
+  abort(userId: number): string | null {
+    if (!this.hasPlayer(userId) || this.status !== 'started') return 'Nothing to abort.';
+    if (this.moves.length >= 2) return 'Too late to abort: resign instead.';
+    this.end('aborted', 'aborted by a player');
+    return null;
+  }
+
+  /** Offer a draw, or accept the opponent's standing offer. */
+  draw(userId: number): string | null {
+    const c = this.colorOf(userId);
+    if (!c || this.status !== 'started') return 'No game to draw.';
+    if (this.moves.length < 2) return 'Make a move first.';
+    if (this.drawOffer && this.drawOffer !== c) { this.end('1/2-1/2', 'agreement'); return null; }
+    this.drawOffer = c;
+    this.onChange(this);
+    return null;
+  }
+
+  private flag(c: Color) {
+    const winner = c === 'w' ? 'b' : 'w';
+    // A side that can't possibly mate draws instead of winning on time (FIDE rule, simplified to bare material).
+    const pieces = this.chess.board().flat().filter(p => p && p.color === winner && p.type !== 'k');
+    const canMate = pieces.some(p => p!.type !== 'b' && p!.type !== 'n') || pieces.length >= 2;
+    this.end(canMate ? (winner === 'w' ? '1-0' : '0-1') : '1/2-1/2', 'time');
+  }
+
+  private schedule() {
+    if (this.timer) this.t.clear(this.timer);
+    this.timer = null;
+    if (this.status !== 'started') return;
+    if (this.clockRunning) {
+      const side = this.turn;
+      this.timer = this.t.set(() => { if (this.status === 'started' && this.turn === side) { this.clocks[side] = 0; this.flag(side); } }, this.clocks[side] + 50);
+    } else {
+      const ply = this.moves.length;
+      this.timer = this.t.set(() => { if (this.status === 'started' && this.moves.length === ply) this.end('aborted', 'no first move'); }, FIRST_MOVE_MS);
+    }
+  }
+
+  private end(result: Result, reason: string) {
+    if (this.status === 'ended') return;
+    if (this.clockRunning) { const c = this.turn; this.clocks[c] = this.remaining(c); }
+    this.status = 'ended'; this.result = result; this.reason = reason; this.drawOffer = null;
+    if (this.timer) this.t.clear(this.timer);
+    this.onEnd(this);
+    this.onChange(this);
+  }
+
+  /** Stop the clock timer without ending the game (server shutdown). */
+  dispose() { if (this.timer) this.t.clear(this.timer); this.timer = null; }
+
+  view(): GameView {
+    return {
+      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: true, source: this.source,
+      white: this.white, black: this.black, fen: this.chess.fen(), moves: [...this.moves], sans: [...this.sans],
+      clocks: { w: this.remaining('w'), b: this.remaining('b') }, clockRunning: this.clockRunning, turn: this.turn,
+      serverNow: this.t.now(), status: this.status, result: this.result, reason: this.reason, drawOffer: this.drawOffer,
+      ratingDiff: this.ratingDiff,
+      firstMoveDeadline: this.status === 'started' && !this.clockRunning ? this.lastMoveAt + FIRST_MOVE_MS : undefined,
+    };
+  }
+}

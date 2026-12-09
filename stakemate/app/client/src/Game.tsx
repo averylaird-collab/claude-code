@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Chess } from 'chess.js';
+import type { GameView, TimeControl, Color } from '../../shared/protocol.ts';
+import { api, type Me, type GameRow } from './api.ts';
+import { useLive } from './live.tsx';
+import { Board } from './Board.tsx';
+import { go } from './nav.ts';
+
+const fmtClock = (ms: number) => {
+  const s = Math.max(0, ms) / 1000;
+  return s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
+};
+const REASON: Record<string, string> = {
+  checkmate: 'by checkmate', resignation: 'by resignation', time: 'on time', stalemate: 'by stalemate', agreement: 'by agreement',
+  'threefold repetition': 'by repetition', 'insufficient material': 'by insufficient material', 'fifty-move rule': 'by the 50-move rule', 'no first move': 'nobody moved in time', 'aborted by a player': 'a player left before it began',
+};
+
+interface Shown { white: { id: number; name: string; rating: number; provisional?: boolean }; black: Shown['white']; tc: TimeControl; moves: string[]; result?: string; reason?: string; ended: boolean; diff?: { w: number; b: number } }
+
+function fromRow(g: GameRow): Shown {
+  return { white: { id: g.white_id, name: g.white_name, rating: g.white_rating }, black: { id: g.black_id, name: g.black_name, rating: g.black_rating },
+    tc: g.tc, moves: g.moves ? g.moves.split(' ') : [], result: g.result, reason: g.reason, ended: true, diff: { w: g.white_diff, b: g.black_diff } };
+}
+
+export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void }) {
+  const live = useLive();
+  const rec = live.games[id];
+  const [stored, setStored] = useState<Shown | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [ply, setPly] = useState<number | null>(null); // null = follow the latest move
+  const [confirm, setConfirm] = useState(false);
+  const [, tick] = useState(0);
+
+  // Not a game we're receiving? Ask to watch it, and fall back to the saved copy if it has finished.
+  useEffect(() => {
+    if (rec) return;
+    live.send({ t: 'watch', gameId: id });
+    api<{ live: boolean; game: GameRow | GameView }>('/games/' + id).then(r => { if (!r.live) setStored(fromRow(r.game as GameRow)); }).catch(() => setMissing(true));
+  }, [id, !!rec, live.connected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const g = rec?.game;
+  const ended = g ? g.status === 'ended' : !!stored;
+  useEffect(() => { if (ended && g) onEnd(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!g || g.status !== 'started') return; const t = setInterval(() => tick(n => n + 1), 100); return () => clearInterval(t); }, [g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown: Shown | null = g ? { white: g.white, black: g.black, tc: g.tc, moves: g.moves, result: g.result, reason: g.reason, ended, diff: g.ratingDiff } : stored;
+  const fens = useMemo(() => {
+    const c = new Chess(), out = [c.fen()], sans: string[] = [];
+    for (const m of shown?.moves ?? []) { try { sans.push(c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }).san); out.push(c.fen()); } catch { break; } }
+    return { out, sans };
+  }, [shown?.moves.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (missing && !shown) return <section className="card"><h2>Game not found</h2><p className="sub">It may have been aborted before it started.</p><a href="#/play">Back to Play</a></section>;
+  if (!shown) return <p className="sub">Loading game…</p>;
+
+  const myColor: Color | null = shown.white.id === me.id ? 'w' : shown.black.id === me.id ? 'b' : null;
+  const orient: Color = myColor ?? 'w';
+  const total = shown.moves.length, at = ply ?? total;
+  const fen = fens.out[Math.min(at, fens.out.length - 1)];
+  const playing = !!g && g.status === 'started' && !!myColor;
+  const canMove = playing && ply === null && g!.turn === myColor;
+
+  const clock = (c: Color) => {
+    if (!g) return null;
+    const running = g.status === 'started' && g.clockRunning && g.turn === c;
+    const ms = running ? g.clocks[c] - (Date.now() - rec!.at) : g.clocks[c];
+    return <div className={'clock' + (running ? ' run' : '') + (running && ms < 20000 ? ' low' : '')} aria-label={`${c === 'w' ? 'White' : 'Black'} clock`}>{fmtClock(ms)}</div>;
+  };
+  const firstMoveLeft = g?.firstMoveDeadline ? Math.max(0, g.firstMoveDeadline - (g.serverNow + (Date.now() - rec!.at))) : 0;
+  const bar = (c: Color) => {
+    const p = c === 'w' ? shown.white : shown.black, d = shown.diff?.[c];
+    return (
+      <div className="pbar">
+        <span className="nm"><a href={'#/u/' + p.name} style={{ color: 'inherit' }}>{p.name}</a><small>{p.rating}{p.provisional ? '?' : ''}{shown.ended && d ? <b className={d > 0 ? 'up' : 'down'}> {d > 0 ? '+' : ''}{d}</b> : null}</small></span>
+        {clock(c)}
+      </div>
+    );
+  };
+  const opp: Color = orient === 'w' ? 'b' : 'w';
+
+  let headline = '';
+  if (shown.ended) {
+    const r = shown.result;
+    headline = r === 'aborted' ? 'Game aborted' : r === '1/2-1/2' ? 'Draw' : myColor ? ((r === '1-0') === (myColor === 'w') ? 'You won' : 'You lost') : r === '1-0' ? 'White won' : 'Black won';
+  }
+  const send = (t: 'resign' | 'draw' | 'abort') => live.send({ t, gameId: id });
+  const offerFromOpp = g?.drawOffer && myColor && g.drawOffer !== myColor;
+
+  return (
+    <div className="game">
+      <div className="side">
+        {bar(opp)}
+        <Board fen={fen} orientation={orient} lastMove={at > 0 ? shown.moves[at - 1] : undefined} canMove={canMove} onMove={uci => live.send({ t: 'move', gameId: id, uci })} />
+        {bar(orient)}
+      </div>
+      <section className="card">
+        <h2>{shown.ended ? headline : myColor ? (canMove ? 'Your move' : "Opponent's move") : 'Watching'}</h2>
+        <p className="sub">{shown.tc} · {g?.source === 'friend' ? 'Friend challenge' : 'Rated'}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
+        {playing && !g!.clockRunning && firstMoveLeft > 0 && (
+          <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
+        )}
+        {shown.ended && myColor && shown.result !== 'aborted' && shown.diff && (
+          <div className="result"><span className="pot">{shown.diff[myColor] > 0 ? '+' : ''}{shown.diff[myColor]}</span> rating</div>
+        )}
+
+        <div className="moves" aria-label="Moves">
+          {Array.from({ length: Math.ceil(fens.sans.length / 2) }, (_, i) => [
+            <span key={'n' + i}>{i + 1}.</span>,
+            ...[0, 1].map(k => { const idx = i * 2 + k, san = fens.sans[idx]; return <span key={idx} className={'mv' + (idx + 1 === at ? ' cur' : '')} onClick={() => san && setPly(idx + 1 === total ? null : idx + 1)}>{san ?? ''}</span>; }),
+          ])}
+        </div>
+        <div className="replay" aria-label="Step through moves">
+          <button type="button" aria-label="First move" onClick={() => setPly(0)}>⏮</button>
+          <button type="button" aria-label="Previous move" onClick={() => setPly(Math.max(0, at - 1))}>◀</button>
+          <button type="button" aria-label="Next move" onClick={() => setPly(at + 1 >= total ? null : at + 1)}>▶</button>
+          <button type="button" aria-label="Latest move" onClick={() => setPly(null)}>⏭</button>
+        </div>
+
+        {playing && (
+          <div className="row" style={{ marginTop: 14 }}>
+            {total < 2 ? <button type="button" onClick={() => send('abort')}>Abort</button> : (
+              <>
+                <button type="button" className={offerFromOpp ? 'primary' : ''} disabled={g!.drawOffer === myColor} onClick={() => send('draw')}>
+                  {offerFromOpp ? 'Accept draw' : g!.drawOffer === myColor ? 'Draw offered' : 'Offer draw'}
+                </button>
+                <button type="button" onClick={() => setConfirm(true)}>Resign</button>
+              </>
+            )}
+          </div>
+        )}
+        {offerFromOpp && <p className="note">Your opponent offers a draw.</p>}
+        {shown.ended && (
+          <div className="row" style={{ marginTop: 14 }}>
+            {myColor && <button type="button" className="primary" onClick={() => { live.send({ t: 'queue', tc: shown.tc }); go('play'); }}>New {shown.tc} game</button>}
+            <button type="button" onClick={() => go('play')}>Back to Play</button>
+          </div>
+        )}
+        <p className="fp"><i />Fair-play check by Stockfish after the game.</p>
+      </section>
+
+      {confirm && (
+        <div className="scrim" onClick={() => setConfirm(false)}>
+          <div className="dlg" role="dialog" aria-label="Resign?" onClick={e => e.stopPropagation()}>
+            <h3>Resign this game?</h3>
+            <p className="sub">Your opponent wins and ratings update.</p>
+            <div className="row">
+              <button type="button" onClick={() => setConfirm(false)}>Keep playing</button>
+              <button type="button" className="primary" onClick={() => { send('resign'); setConfirm(false); }}>Resign</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

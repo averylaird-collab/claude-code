@@ -1,0 +1,66 @@
+// SQLite storage using Node's built-in driver. Phase 1 only: the cash phase moves to PostgreSQL.
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export type DB = DatabaseSync;
+
+export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
+  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      pass_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      banned INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS ratings (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      perf TEXT NOT NULL,
+      rating REAL NOT NULL, rd REAL NOT NULL, vol REAL NOT NULL,
+      games INTEGER NOT NULL DEFAULT 0, peak REAL NOT NULL,
+      PRIMARY KEY (user_id, perf)
+    );
+    CREATE TABLE IF NOT EXISTS games (
+      id TEXT PRIMARY KEY,
+      white_id INTEGER NOT NULL REFERENCES users(id),
+      black_id INTEGER NOT NULL REFERENCES users(id),
+      tc TEXT NOT NULL, perf TEXT NOT NULL, rated INTEGER NOT NULL, source TEXT NOT NULL,
+      moves TEXT NOT NULL, result TEXT NOT NULL, reason TEXT NOT NULL,
+      white_rating INTEGER NOT NULL, black_rating INTEGER NOT NULL,
+      white_diff INTEGER NOT NULL DEFAULT 0, black_diff INTEGER NOT NULL DEFAULT 0,
+      started_at INTEGER NOT NULL, ended_at INTEGER NOT NULL,
+      analysis_status TEXT NOT NULL DEFAULT 'pending'
+    );
+    CREATE INDEX IF NOT EXISTS games_white ON games(white_id, ended_at);
+    CREATE INDEX IF NOT EXISTS games_black ON games(black_id, ended_at);
+    CREATE TABLE IF NOT EXISTS analysis (
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      color TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      moves_analyzed INTEGER NOT NULL, acpl REAL NOT NULL, top1_rate REAL NOT NULL,
+      flagged INTEGER NOT NULL, flag_reason TEXT NOT NULL DEFAULT '',
+      review_status TEXT NOT NULL DEFAULT 'open',
+      reviewed_by INTEGER, reviewed_at INTEGER,
+      PRIMARY KEY (game_id, color)
+    );
+    CREATE TABLE IF NOT EXISTS friends (
+      from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (from_id, to_id)
+    );
+  `);
+  return db;
+}

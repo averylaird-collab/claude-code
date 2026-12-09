@@ -1,0 +1,156 @@
+// HTTP routes and the WebSocket endpoint.
+import express, { type Request, type Response, type NextFunction } from 'express';
+import { createServer, type Server } from 'node:http';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { WebSocketServer } from 'ws';
+import { openDb, type DB } from './db.ts';
+import { Store, USERNAME_RE, EMAIL_RE, type User } from './store.ts';
+import { Hub } from './hub.ts';
+import { expectedAcpl } from './analysis.ts';
+
+const COOKIE = 'sm_session';
+const prod = () => process.env.NODE_ENV === 'production';
+const admins = () => (process.env.ADMIN_USERNAMES || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+export const isAdmin = (u: User | null) => !!u && admins().includes(u.username.toLowerCase());
+
+function readCookie(header: string | undefined, name: string) {
+  for (const part of (header || '').split(';')) { const [k, ...v] = part.trim().split('='); if (k === name) return decodeURIComponent(v.join('=')); }
+  return undefined;
+}
+
+/** Tiny fixed-window limiter, per IP and route group. */
+function limiter(max: number, windowMs: number) {
+  const hits = new Map<string, { n: number; reset: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = req.ip || 'x', now = Date.now(), h = hits.get(key);
+    if (!h || h.reset < now) hits.set(key, { n: 1, reset: now + windowMs });
+    else if (++h.n > max) return void res.status(429).json({ error: 'Too many attempts. Wait a minute and try again.' });
+    next();
+  };
+}
+
+export interface App { server: Server; hub: Hub; store: Store; db: DB; close(): Promise<void> }
+
+export function createApp(dbFile?: string): App {
+  const db = openDb(dbFile), store = new Store(db), hub = new Hub(store);
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '16kb' }));
+
+  const userOf = (req: Request) => store.userForSession(readCookie(req.headers.cookie, COOKIE));
+  const auth = (req: Request, res: Response, next: NextFunction) => {
+    const u = userOf(req); if (!u) return void res.status(401).json({ error: 'Please log in.' });
+    (req as Request & { user: User }).user = u; next();
+  };
+  const me = (req: Request) => (req as Request & { user: User }).user;
+  const setSession = (res: Response, userId: number) => res.cookie(COOKIE, store.createSession(userId), { httpOnly: true, sameSite: 'lax', secure: prod(), maxAge: 30 * 864e5, path: '/' });
+  const profile = (u: User) => ({ id: u.id, username: u.username, banned: !!u.banned, admin: isAdmin(u),
+    ratings: { blitz: store.ratingView(u.id, 'blitz'), rapid: store.ratingView(u.id, 'rapid') } });
+
+  // ----- accounts -----
+  const authLimit = limiter(10, 60_000);
+  app.post('/api/signup', authLimit, async (req, res) => {
+    const { username, email, password } = req.body ?? {};
+    if (typeof username !== 'string' || !USERNAME_RE.test(username)) return void res.status(400).json({ error: 'Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number.' });
+    if (typeof email !== 'string' || !EMAIL_RE.test(email) || email.length > 200) return void res.status(400).json({ error: 'Enter a valid email address.' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
+    if (store.userByName(username)) return void res.status(409).json({ error: 'That username is taken.' });
+    try {
+      const u = await store.createUser(username, email, password);
+      setSession(res, u.id); res.json(profile(u));
+    } catch { res.status(409).json({ error: 'An account with that email already exists.' }); }
+  });
+  app.post('/api/login', authLimit, async (req, res) => {
+    const { login, password } = req.body ?? {};
+    if (typeof login !== 'string' || typeof password !== 'string') return void res.status(400).json({ error: 'Enter your username or email and password.' });
+    const u = await store.checkLogin(login.trim(), password);
+    if (!u) return void res.status(401).json({ error: 'Wrong username, email or password.' });
+    setSession(res, u.id); res.json(profile(u));
+  });
+  app.post('/api/logout', (req, res) => {
+    const t = readCookie(req.headers.cookie, COOKIE); if (t) store.deleteSession(t);
+    res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true });
+  });
+  app.get('/api/me', auth, (req, res) => res.json(profile(me(req))));
+
+  // ----- profiles and games -----
+  app.get('/api/users/:name', auth, (req, res) => {
+    const u = store.userByName(String(req.params.name));
+    if (!u) return void res.status(404).json({ error: 'No player with that name.' });
+    res.json({ ...profile(u), admin: undefined, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
+  });
+  app.get('/api/games/:id', auth, (req, res) => {
+    const live = hub.games.get(String(req.params.id));
+    if (live) return void res.json({ live: true, game: live.view() });
+    const g = db.prepare(`SELECT g.*, w.username AS white_name, b.username AS black_name FROM games g
+      JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id WHERE g.id = ?`).get(String(req.params.id));
+    if (!g) return void res.status(404).json({ error: 'Game not found.' });
+    res.json({ live: false, game: g });
+  });
+
+  // ----- friends -----
+  app.get('/api/friends', auth, (req, res) => {
+    const uid = me(req).id, rows = store.friendRows(uid);
+    const other = (r: (typeof rows)[number]) => (r.from_id === uid ? { id: r.to_id, name: r.to_name } : { id: r.from_id, name: r.from_name });
+    res.json({
+      friends: rows.filter(r => r.status === 'accepted').map(r => { const o = other(r); return { ...o, online: hub.isOnline(o.id), playing: !!hub.activeGame(o.id), blitz: store.ratingView(o.id, 'blitz').rating }; }),
+      incoming: rows.filter(r => r.status === 'pending' && r.to_id === uid).map(other),
+      outgoing: rows.filter(r => r.status === 'pending' && r.from_id === uid).map(other),
+    });
+  });
+  app.post('/api/friends', auth, limiter(30, 60_000), (req, res) => {
+    const target = typeof req.body?.username === 'string' ? store.userByName(req.body.username.trim()) : null;
+    if (!target) return void res.status(404).json({ error: 'No player with that username.' });
+    if (target.id === me(req).id) return void res.status(400).json({ error: "You can't add yourself." });
+    res.json({ status: store.requestFriend(me(req).id, target.id) });
+  });
+  app.post('/api/friends/:id/accept', auth, (req, res) => res.json({ ok: store.acceptFriend(me(req).id, Number(req.params.id)) }));
+  app.delete('/api/friends/:id', auth, (req, res) => { store.removeFriend(me(req).id, Number(req.params.id)); res.json({ ok: true }); });
+
+  // ----- fair-play review (admins only) -----
+  const admin = (req: Request, res: Response, next: NextFunction) => (isAdmin(me(req)) ? next() : void res.status(403).json({ error: 'Reviewers only.' }));
+  app.get('/api/review', auth, admin, (_req, res) => {
+    const flags = db.prepare(`SELECT a.*, u.username, u.banned, g.tc, g.result, g.ended_at, g.white_rating, g.black_rating, g.moves,
+        w.username AS white_name, b.username AS black_name
+      FROM analysis a JOIN users u ON u.id = a.user_id JOIN games g ON g.id = a.game_id JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id
+      WHERE a.flagged = 1 ORDER BY (a.review_status = 'open') DESC, g.ended_at DESC LIMIT 100`).all() as Record<string, unknown>[];
+    // Each flagged player's record across their last 20 analysed games, so one lucky game isn't judged alone.
+    const history = db.prepare(`SELECT COUNT(*) AS games, AVG(acpl) AS acpl, AVG(top1_rate) AS top1, SUM(flagged) AS flags
+      FROM (SELECT a.* FROM analysis a JOIN games g ON g.id = a.game_id WHERE a.user_id = ? AND a.moves_analyzed >= 10 ORDER BY g.ended_at DESC LIMIT 20)`);
+    res.json({ flags: flags.map(f => ({ ...f, rating: f.color === 'w' ? f.white_rating : f.black_rating,
+      expectedAcpl: Math.round(expectedAcpl(Number(f.color === 'w' ? f.white_rating : f.black_rating))), history: history.get(f.user_id as number) })) });
+  });
+  app.post('/api/review/:gameId/:color', auth, admin, (req, res) => {
+    const { action } = req.body ?? {};
+    if (!['clear', 'ban'].includes(action)) return void res.status(400).json({ error: 'Choose clear or ban.' });
+    const row = db.prepare('SELECT user_id FROM analysis WHERE game_id = ? AND color = ? AND flagged = 1').get(String(req.params.gameId), String(req.params.color)) as { user_id: number } | undefined;
+    if (!row) return void res.status(404).json({ error: 'Flag not found.' });
+    db.prepare('UPDATE analysis SET review_status = ?, reviewed_by = ?, reviewed_at = ? WHERE game_id = ? AND color = ?')
+      .run(action === 'ban' ? 'banned' : 'cleared', me(req).id, Date.now(), String(req.params.gameId), String(req.params.color));
+    if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); }
+    res.json({ ok: true });
+  });
+
+  // ----- the built browser app -----
+  const dist = join(import.meta.dirname, '..', 'client', 'dist');
+  if (existsSync(dist)) {
+    app.use(express.static(dist, { index: false, maxAge: '1h' }));
+    app.get(/^\/(?!api\/|ws).*/, (_req, res) => res.sendFile(join(dist, 'index.html')));
+  }
+
+  const server = createServer(app);
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  server.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/ws') return socket.destroy();
+    if (prod() && process.env.PUBLIC_ORIGIN && req.headers.origin !== process.env.PUBLIC_ORIGIN) return socket.destroy();
+    const user = store.userForSession(readCookie(req.headers.cookie, COOKIE));
+    if (!user) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
+    wss.handleUpgrade(req, socket, head, ws => hub.connect(user, ws));
+  });
+
+  return {
+    server, hub, store, db,
+    close: async () => { for (const c of wss.clients) c.terminate(); await hub.close(); await new Promise(r => server.close(r)); db.close(); },
+  };
+}
