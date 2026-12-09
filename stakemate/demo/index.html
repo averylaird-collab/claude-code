@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stakemate Demo</title>
+<meta name="claude:search" content="Stakemate demo is a clickable mock-up of a real-money chess app played with pretend money. You deposit a demo balance, pick a match size from 25 cents to 1,000 dollars, get matched with a similarly rated opponent and play on a built-in chessboard against a practice bot. Includes friend challenges, a wallet and trust tiers. Green and ivory chess-club look, like a skill-gaming lobby.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped skill-gaming app that feels like a calm, honest chess club, not a casino
+   IDEA: the club's match desk: pick your table stakes, get seated with an even opponent, play on the board
+   PICTURE: the stake ladder in the lobby and the board itself during a game
+   COLOUR and TYPE: deep board green, ivory, flag-red accent; Young Serif for money and titles, Inter Tight for UI
+   LAYOUT: top bar with balance; lobby = stakes left, profile right; game = board left, match panel right; stacks on phones */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4efe3,#0f1a14);--card:light-dark(#fffdf7,#16241c);--ink:light-dark(#18231c,#ece6d6);
+  --soft:light-dark(#5b6a5f,#9fb0a3);--line:light-dark(#d9d1bd,#2a3c31);--green:#1f4d34;--onGreen:#f4efe3;
+  --red:light-dark(#c2402a,#ff7a62);--redBg:#c2402a;--pos:light-dark(#1f7a47,#7cc298);--tint:light-dark(#e9e2cf,#1d2e24);
+  --light:#efe6cf;--dark:#5f8a6b;--sel:rgba(194,64,42,.45);--last:rgba(222,190,90,.55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+.serif{font-family:"Young Serif",Georgia,serif}
+button{font:600 15px/1 "Inter Tight",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--redBg);border-color:var(--redBg);color:#fff}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{font:16px "Inter Tight",system-ui,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.top{background:var(--green);color:var(--onGreen);padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{display:flex;gap:9px;align-items:center;font-family:"Young Serif",Georgia,serif;font-size:22px;margin-right:auto}
+.brand svg{width:30px;height:30px}
+nav{display:flex;gap:4px}
+nav a{color:var(--onGreen);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px;opacity:.8}
+nav a[aria-current=page]{background:rgba(244,239,227,.14);opacity:1}
+.bal{display:flex;align-items:center;gap:8px}
+.bal b{font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:20px;white-space:nowrap}
+.bal button{min-height:38px;background:var(--redBg);border-color:var(--redBg);color:#fff}
+.demo{background:var(--tint);border-bottom:1px solid var(--line);padding:7px max(4vw,14px);font-size:14px;color:var(--soft)}
+.demo b{color:var(--red)}
+main{max-width:1200px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,14px)}
+.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.2vw,26px)}
+.card h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:4px}
+.sub{color:var(--soft);font-size:15px;margin:0 0 16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.seg button{min-height:40px;padding:0 14px}
+.seg button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--onGreen)}
+.stakes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.stake{display:flex;flex-direction:column;align-items:flex-start;gap:3px;height:auto;padding:12px 14px;text-align:left;position:relative}
+.stake .amt{font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:26px;line-height:1.1}
+.stake .meta{font-weight:500;font-size:13px;color:var(--soft);line-height:1.35}
+.stake .win{font-weight:600;font-size:13px;color:var(--pos)}
+.stake[aria-pressed=true]{border:2px solid var(--redBg);padding:11px 13px;background:light-dark(#fff6f0,#24221a)}
+.stake.locked{opacity:.55}
+.stake .lock{font-size:11px;font-weight:600;color:var(--soft);background:var(--tint);border-radius:6px;padding:3px 6px;margin-top:4px}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.go button{min-height:52px;font-size:17px;padding:0 26px}
+.go p{margin:0;color:var(--soft);font-size:14px;flex:1 1 220px}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.stat:first-of-type{border-top:0}
+.stat span{color:var(--soft)}.stat b{font-weight:600;text-align:right}
+.tiers{list-style:none;margin:8px 0 0;padding:0}
+.tiers li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.tiers li:first-child{border-top:0}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700}
+.tiers li.on .dot{background:var(--pos);border-color:var(--pos);color:#fff}
+.tiers b{display:block;font-size:15px}
+.linkbtn{background:none;border:0;padding:0;min-height:0;color:var(--red);text-decoration:underline;font-weight:600;font-size:14px}
+.promise{margin-top:22px}
+.promise ul{margin:0;padding-left:18px;font-size:15px}.promise li{margin:6px 0}
+/* game */
+.game{display:grid;gap:22px;grid-template-columns:minmax(0,auto) minmax(260px,1fr);align-items:start}
+@media(max-width:880px){.game{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:8px;width:min(92vw,560px);margin:0 auto}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px}
+.pbar .nm{font-weight:600}.pbar .nm small{color:var(--soft);font-weight:500;margin-left:6px}
+.clock{font:600 22px/1 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:9px 12px;border-radius:8px;background:var(--tint);min-width:92px;text-align:center}
+.clock.run{background:var(--green);color:var(--onGreen)}.clock.low{background:var(--redBg);color:#fff}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;box-shadow:0 2px 0 var(--line);user-select:none;touch-action:manipulation}
+.sq{border:0;border-radius:0;min-height:0;aspect-ratio:1;width:100%;padding:0;position:relative;display:grid;place-items:center;font-size:clamp(28px,8.4vw,52px);line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif;font-weight:400}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+.sq.sel::before{content:"";position:absolute;inset:0;background:var(--sel)}
+.sq.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(220,30,30,.85),rgba(220,30,30,0) 70%)}
+.sq .pc{position:relative;z-index:1}
+.sq .w{color:#fffaf0;text-shadow:0 0 1px #222,0 0 1px #222,0 1px 1px #222,1px 0 1px #222,-1px 0 1px #222,0 -1px 1px #222}
+.sq .b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.sq .hint{position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,40,25,.32);z-index:2}
+.sq .hint.cap{width:86%;height:86%;background:transparent;border:5px solid rgba(20,40,25,.32)}
+.sq .co{position:absolute;font:600 11px "Inter Tight",sans-serif;z-index:1;opacity:.8}
+.sq .co.f{right:4px;bottom:2px}.sq .co.r{left:4px;top:3px}
+.sq.l .co{color:var(--dark)}.sq.d .co{color:var(--light)}
+.pot{font-family:"Young Serif",Georgia,serif;font-size:34px;line-height:1.1}
+.moves{max-height:210px;overflow:auto;font-variant-numeric:tabular-nums;font-size:14px;display:grid;grid-template-columns:34px 1fr 1fr;gap:2px 8px;margin:10px 0}
+.moves span:nth-child(3n+1){color:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 120px}
+.fp{font-size:13px;color:var(--soft);display:flex;gap:8px;align-items:center;margin-top:12px}
+.fp i{width:9px;height:9px;border-radius:50%;background:var(--pos);flex:none}
+/* friends & wallet */
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.list li:first-child{border-top:0}
+.av{width:40px;height:40px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-weight:700;flex:none;position:relative}
+.av.on::after{content:"";position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:var(--pos);border:2px solid var(--card)}
+.list .who{flex:1 1 140px}.list .who b{display:block}.list .who span{font-size:13px;color:var(--soft)}
+.addf{display:flex;gap:8px;margin-top:14px}.addf input{flex:1}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:10px 6px;border-bottom:1px solid var(--line)}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.up{color:var(--pos)}.down{color:var(--red)}
+.big{font-family:"Young Serif",Georgia,serif;font-size:clamp(40px,6vw,56px);line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chips button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--onGreen)}
+.note{font-size:13px;color:var(--soft);margin-top:8px}
+/* dialog */
+.scrim{position:fixed;inset:0;background:rgba(10,18,13,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg{background:var(--card);color:var(--ink);border-radius:16px;padding:24px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:92vh;overflow:auto}
+.dlg h3{font-size:26px;margin-bottom:6px}
+.dlg .row{margin-top:18px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;margin:16px 0}
+.vs b{display:block;font-size:17px}.vs span{font-size:13px;color:var(--soft)}
+.vs .x{font-family:"Young Serif",Georgia,serif;font-size:22px;color:var(--soft)}
+.radar{width:64px;height:64px;margin:10px auto 6px;border-radius:50%;border:3px solid var(--tint);border-top-color:var(--redBg)}
+@media(prefers-reduced-motion:no-preference){.radar{animation:spin 1s linear infinite}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+@media(max-width:600px){.top nav{order:3;width:100%}nav a{flex:1;text-align:center}.bal b{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#f4efe3"/><path d="M20 8a5 5 0 0 1 3.2 8.8c2.3 1.4 3.4 3.6 3.4 6.2h-3l1.6 6H14.8l1.6-6h-3c0-2.6 1.1-4.8 3.4-6.2A5 5 0 0 1 20 8z" fill="#1f4d34"/><rect x="11" y="30" width="18" height="3.5" rx="1.75" fill="#c2402a"/></svg>Stakemate</div>
+  <nav aria-label="Main"><a href="#play">Play</a><a href="#friends">Friends</a><a href="#wallet">Wallet</a></nav>
+  <div class="bal"><b id="balTop">$0.00</b><button id="depTop" type="button">Deposit</button></div>
+</header>
+<div class="demo"><b>Demo.</b> Pretend money and a practice bot for opponents. No real money is taken or paid, and real-money play isn't available yet.</div>
+
+<main>
+<section id="v-play">
+  <div class="grid">
+    <div class="card">
+      <h2>Pick your match</h2>
+      <p class="sub">Each player pays the entry. The winner takes both stakes. Stakemate keeps a flat 5% fee and never takes a cut of the prize.</p>
+      <div class="seg" id="tcSeg" role="group" aria-label="Time control"></div>
+      <div class="stakes" id="stakes"></div>
+      <div class="go">
+        <button class="primary" id="findBtn" type="button">Find opponent</button>
+        <p id="goNote"></p>
+      </div>
+    </div>
+    <aside>
+      <div class="card">
+        <h2 class="serif" id="pName">You</h2>
+        <div class="stat"><span>Blitz rating</span><b id="pRating"></b></div>
+        <div class="stat"><span>Cash games</span><b id="pGames"></b></div>
+        <div class="stat"><span>Record</span><b id="pRecord"></b></div>
+        <h3 style="font-size:20px;margin-top:18px">Stake limits</h3>
+        <ul class="tiers" id="tiers"></ul>
+        <button class="linkbtn" id="unlockAll" type="button" style="margin-top:10px">Demo: unlock every tier</button>
+      </div>
+      <div class="card promise">
+        <h3 style="font-size:20px;margin-bottom:8px">Fair-play promise</h3>
+        <ul>
+          <li>You only meet players within 150 rating points of you.</li>
+          <li>Every cash game is checked by a chess engine after it ends.</li>
+          <li>Lose to someone caught cheating and you get your money back.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="v-game" class="hide">
+  <div class="game">
+    <div class="side">
+      <div class="pbar"><span class="nm" id="oppBar"></span><span class="clock" id="oppClock">5:00</span></div>
+      <div class="board" id="board" role="grid" aria-label="Chessboard"></div>
+      <div class="pbar"><span class="nm" id="meBar"></span><span class="clock" id="meClock">5:00</span></div>
+    </div>
+    <div class="card">
+      <p class="sub" style="margin:0">Prize for the winner</p>
+      <div class="pot" id="potAmt">$2.00</div>
+      <p class="sub" id="potNote" style="margin:4px 0 0"></p>
+      <div class="moves" id="moves" aria-label="Moves"></div>
+      <div class="row"><button id="drawBtn" type="button">Offer draw</button><button id="resignBtn" type="button">Resign</button></div>
+      <p class="fp"><i></i>Fair-play check runs on this game after it ends.</p>
+      <p class="note">Pawns that reach the last rank become queens in this demo.</p>
+    </div>
+  </div>
+</section>
+
+<section id="v-friends" class="hide">
+  <div class="grid">
+    <div class="card">
+      <h2>Friends</h2>
+      <p class="sub">Challenge a friend directly. Friend matches are capped at $25 so accounts can't be used to pass money between each other.</p>
+      <ul class="list" id="friendList"></ul>
+      <form class="addf" id="addFriend"><input id="friendName" placeholder="Add a friend by username" maxlength="20" aria-label="Friend's username"><button type="submit">Add</button></form>
+      <p class="note" id="friendErr" role="alert"></p>
+    </div>
+    <aside class="card">
+      <h3 style="font-size:20px;margin-bottom:8px">How friend matches work</h3>
+      <ul style="margin:0;padding-left:18px;font-size:15px">
+        <li style="margin:6px 0">Same entry, prize and 5% fee as public matches.</li>
+        <li style="margin:6px 0">Ratings still change, so friend games can't be used to fake a lower rating.</li>
+        <li style="margin:6px 0">Playing the same friend over and over for money is flagged for review.</li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<section id="v-wallet" class="hide">
+  <div class="grid">
+    <div class="card">
+      <p class="sub" style="margin:0">Balance</p>
+      <div class="big" id="balBig">$0.00</div>
+      <h3 style="font-size:20px;margin-top:22px">Add money</h3>
+      <div class="chips" id="depChips"></div>
+      <p id="depLine" style="margin:0 0 12px"></p>
+      <div class="row"><button class="primary" id="depBtn" type="button">Deposit</button><button id="wdBtn" type="button" disabled>Withdraw</button></div>
+      <p class="note">Deposits carry a 3% card fee. Withdrawals under $100 would be instant; larger ones are held up to 24 hours for a fair-play review. Both are pretend in this demo.</p>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <div id="txs"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="scrim hide" id="scrim"><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"></div></div>
+
+<script type="module">
+import { Chess } from './chess.js';
+{
+const FEE = 0.05, DEP_FEE = 0.03, FRIEND_CAP = 25, KEY = 'stakemate.demo.v1';
+const STAKES = [0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000];
+const TIERS = [{max: 5, name: 'Starter', how: 'Every new account'}, {max: 100, name: 'Verified', how: 'Verify your ID and play 25 clean cash games'}, {max: 1000, name: 'High stakes', how: 'Proctored sessions with screen and camera checks'}];
+const TCS = [[3, 2, '3+2'], [5, 0, '5+0'], [10, 0, '10+0']];
+const NAMES = ['knightowl', 'rookie_rae', 'PawnStorm42', 'mateinthree', 'el_alfil', 'queenside_q', 'tempo_tom', 'zugzwangz', 'fianchetto_fi', 'castlequick'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const cents = v => Math.round(v * 100) / 100;
+const usd = v => '$' + cents(Math.abs(v)).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const stakeLabel = v => v < 1 ? (v * 100) + '¢' : '$' + v.toLocaleString('en-US');
+const entryOf = s => Math.ceil(s * (1 + FEE) * 100) / 100;
+const fresh = () => ({bal: 0, rating: 1240, games: 0, w: 0, l: 0, d: 0, tier: 0, tx: [], stake: 1, tc: 1,
+  friends: [{n: 'maya_plays', r: 1310, on: true}, {n: 'jt_chess', r: 1185, on: true}, {n: 'big_dev', r: 1452, on: false}]});
+let S;
+try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const addTx = (what, amt) => { S.tx.unshift({t: Date.now(), what, amt: cents(amt)}); S.tx = S.tx.slice(0, 60); S.bal = cents(S.bal + amt); save(); };
+
+/* ---------- dialogs ---------- */
+function dialog(html, bind) { $('dlg').innerHTML = html; $('scrim').classList.remove('hide'); bind && bind($('dlg')); const f = $('dlg').querySelector('button,input,select'); f && f.focus(); }
+function closeDlg() { $('scrim').classList.add('hide'); $('dlg').innerHTML = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('scrim').classList.contains('hide') && !G?.live) closeDlg(); });
+
+/* ---------- views ---------- */
+const VIEWS = ['play', 'friends', 'wallet', 'game'];
+function show(v) {
+  if (G?.live && v !== 'game') { location.hash = 'game'; return; }
+  if (v === 'game' && !G) v = 'play';
+  for (const x of VIEWS) $('v-' + x).classList.toggle('hide', x !== v);
+  for (const a of document.querySelectorAll('nav a')) if (a.hash === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  renderAll();
+}
+window.addEventListener('hashchange', () => show(location.hash.slice(1) || 'play'));
+
+function renderAll() {
+  $('balTop').textContent = usd(S.bal); $('balBig').textContent = usd(S.bal);
+  $('pRating').textContent = S.rating; $('pGames').textContent = S.games; $('pRecord').textContent = `${S.w}W ${S.l}L ${S.d}D`;
+  $('tcSeg').innerHTML = TCS.map(([m, i, k], n) => `<button type="button" data-tc="${n}" aria-pressed="${n === S.tc}">${k}</button>`).join('');
+  const cap = TIERS[S.tier].max;
+  $('stakes').innerHTML = STAKES.map(s => {
+    const locked = s > cap;
+    return `<button type="button" class="stake${locked ? ' locked' : ''}" data-s="${s}" aria-pressed="${s === S.stake}"${locked ? ' aria-disabled="true"' : ''}>
+      <span class="amt">${stakeLabel(s)}</span>
+      <span class="meta">Entry ${usd(entryOf(s))}</span><span class="win">Win ${usd(s * 2)}</span>${locked ? `<span class="lock">${s > 100 ? 'High stakes' : 'Verified'} tier</span>` : ''}</button>`;
+  }).join('');
+  const e = entryOf(S.stake);
+  $('goNote').textContent = S.bal < e ? `You need ${usd(e)} for this match. Your balance is ${usd(S.bal)}.` : `Entry ${usd(e)} · winner gets ${usd(S.stake * 2)} · ${TCS[S.tc][2]} blitz`;
+  $('findBtn').textContent = S.bal < e ? 'Deposit to play' : 'Find opponent';
+  $('tiers').innerHTML = TIERS.map((t, i) => `<li class="${i <= S.tier ? 'on' : ''}"><span class="dot">${i <= S.tier ? '✓' : i + 1}</span><span><b>${t.name}: up to ${stakeLabel(t.max)}</b>${esc(t.how)}</span></li>`).join('');
+  $('unlockAll').classList.toggle('hide', S.tier === 2);
+  $('friendList').innerHTML = S.friends.map((f, i) => `<li><span class="av${f.on ? ' on' : ''}">${esc(f.n[0].toUpperCase())}</span><span class="who"><b>${esc(f.n)}</b><span>${f.r} blitz · ${f.on ? 'online' : 'offline'}</span></span><button type="button" data-ch="${i}"${f.on ? '' : ' disabled'}>Challenge</button></li>`).join('');
+  $('txs').innerHTML = S.tx.length ? `<table><thead><tr><th>When</th><th>What</th><th style="text-align:right">Amount</th></tr></thead><tbody>${S.tx.map(t =>
+    `<tr><td>${esc(new Date(t.t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}</td><td>${esc(t.what)}</td><td class="num ${t.amt > 0 ? 'up' : t.amt < 0 ? 'down' : ''}">${t.amt > 0 ? '+' : t.amt < 0 ? '−' : ''}${usd(t.amt)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="sub">No activity yet. Add money to start playing.</p>';
+  renderDeposit();
+}
+
+/* ---------- lobby ---------- */
+$('tcSeg').addEventListener('click', e => { const b = e.target.closest('[data-tc]'); if (!b) return; S.tc = +b.dataset.tc; save(); renderAll(); });
+$('stakes').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const s = +b.dataset.s;
+  if (s > TIERS[S.tier].max) {
+    const t = TIERS.findIndex(x => x.max >= s);
+    return dialog(`<h3 id="dlgT">${stakeLabel(s)} matches are locked</h3><p>${esc(TIERS[t].name)} tier unlocks matches up to ${stakeLabel(TIERS[t].max)}.</p><p class="sub">${esc(TIERS[t].how)}.</p><div class="row"><button class="primary" data-x>Got it</button></div>`, d => d.querySelector('[data-x]').onclick = closeDlg);
+  }
+  S.stake = s; save(); renderAll();
+});
+$('unlockAll').addEventListener('click', () => { S.tier = 2; save(); renderAll(); });
+$('findBtn').addEventListener('click', () => { if (S.bal < entryOf(S.stake)) { location.hash = 'wallet'; return; } matchmake(S.stake, null); });
+
+function matchmake(stake, friend) {
+  let band = 50, t0 = Date.now(), cancelled = false;
+  const step = () => dialog(`<h3 id="dlgT">${friend ? 'Waiting for ' + esc(friend.n) : 'Finding an opponent'}</h3><div class="radar" aria-hidden="true"></div>
+    <p style="text-align:center" class="sub">${friend ? 'Challenge sent. Waiting for them to accept.' : `Looking for players rated ${S.rating - band} to ${S.rating + band}`}</p>
+    <p style="text-align:center;margin:0">${stakeLabel(stake)} match · entry ${usd(entryOf(stake))} · win ${usd(stake * 2)}</p>
+    <div class="row"><button data-c>Cancel</button></div>`, d => d.querySelector('[data-c]').onclick = () => { cancelled = true; closeDlg(); });
+  step();
+  const widen = setInterval(() => { if (cancelled) return clearInterval(widen); band = Math.min(150, band + 50); if (!friend) step(); }, 1400);
+  setTimeout(() => {
+    clearInterval(widen); if (cancelled) return;
+    const opp = friend ? {n: friend.n, r: friend.r} : {n: NAMES[Math.floor(Math.random() * NAMES.length)], r: S.rating + Math.round((Math.random() - 0.5) * 2 * Math.min(band, 90))};
+    const color = Math.random() < 0.5 ? 'w' : 'b';
+    dialog(`<h3 id="dlgT">Opponent found</h3><div class="vs"><div><b>You</b><span>${S.rating} · ${color === 'w' ? 'White' : 'Black'}</span></div><div class="x">vs</div><div><b>${esc(opp.n)}</b><span>${opp.r} · ${color === 'w' ? 'Black' : 'White'}</span></div></div>
+      <p style="margin:0">Entry of <b>${usd(entryOf(stake))}</b> is taken from your balance. The winner gets <b>${usd(stake * 2)}</b>. A draw returns each stake.</p>
+      <div class="row"><button data-c>Decline</button><button class="primary" data-ok>Start game</button></div>`, d => {
+        d.querySelector('[data-c]').onclick = closeDlg;
+        d.querySelector('[data-ok]').onclick = () => { if (S.bal < entryOf(stake)) { closeDlg(); location.hash = 'wallet'; return; } closeDlg(); startGame(stake, opp, color, !!friend); };
+      });
+  }, friend ? 2200 : 3400 + Math.random() * 1200);
+}
+
+/* ---------- friends ---------- */
+$('friendList').addEventListener('click', e => {
+  const b = e.target.closest('[data-ch]'); if (!b) return;
+  const f = S.friends[+b.dataset.ch], opts = STAKES.filter(s => s <= Math.min(FRIEND_CAP, TIERS[S.tier].max));
+  dialog(`<h3 id="dlgT">Challenge ${esc(f.n)}</h3><label for="fs" style="font-weight:600;font-size:14px">Match size</label>
+    <select id="fs">${opts.map(s => `<option value="${s}"${s === Math.min(S.stake, opts.at(-1)) ? ' selected' : ''}>${stakeLabel(s)} · entry ${usd(entryOf(s))} · win ${usd(s * 2)}</option>`).join('')}</select>
+    <p class="note">Friend matches go up to $25.</p><p class="note down" id="fsErr"></p>
+    <div class="row"><button data-c>Cancel</button><button class="primary" data-ok>Send challenge</button></div>`, d => {
+      d.querySelector('[data-c]').onclick = closeDlg;
+      d.querySelector('[data-ok]').onclick = () => { const s = +d.querySelector('#fs').value; if (S.bal < entryOf(s)) { d.querySelector('#fsErr').textContent = `You need ${usd(entryOf(s))}. Add money in your wallet first.`; return; } closeDlg(); matchmake(s, f); };
+    });
+});
+$('addFriend').addEventListener('submit', e => {
+  e.preventDefault(); const n = $('friendName').value.trim();
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(n)) { $('friendErr').textContent = 'Usernames are 3 to 20 letters, numbers, _ or -.'; return; }
+  if (S.friends.some(f => f.n.toLowerCase() === n.toLowerCase())) { $('friendErr').textContent = 'Already in your friends list.'; return; }
+  S.friends.push({n, r: 1100 + Math.round(Math.random() * 400), on: true}); $('friendName').value = ''; $('friendErr').textContent = ''; save(); renderAll();
+});
+
+/* ---------- wallet ---------- */
+let depAmt = 10;
+function renderDeposit() {
+  $('depChips').innerHTML = [10, 25, 50, 100].map(v => `<button type="button" data-d="${v}" aria-pressed="${v === depAmt}">${usd(v)}</button>`).join('');
+  $('depLine').innerHTML = `Card charged <b>${usd(depAmt * (1 + DEP_FEE))}</b> · ${usd(depAmt)} added to your balance`;
+}
+$('depChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; depAmt = +b.dataset.d; renderDeposit(); });
+const doDeposit = amt => { addTx(`Deposit (card charged ${usd(amt * (1 + DEP_FEE))})`, amt); renderAll(); };
+$('depBtn').addEventListener('click', () => doDeposit(depAmt));
+$('depTop').addEventListener('click', () => dialog(`<h3 id="dlgT">Add money</h3><p class="sub">Pretend money for this demo.</p><div class="chips">${[10, 25, 50, 100].map(v => `<button type="button" data-d="${v}">${usd(v)}</button>`).join('')}</div><p class="note">A 3% card fee is added at checkout.</p><div class="row"><button data-c>Close</button></div>`, d => {
+  d.querySelector('[data-c]').onclick = closeDlg;
+  for (const b of d.querySelectorAll('[data-d]')) b.onclick = () => { doDeposit(+b.dataset.d); closeDlg(); };
+}));
+
+/* ---------- game ---------- */
+let G = null;
+const GLYPH = {k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'};
+const VAL = {p: 100, n: 320, b: 330, r: 500, q: 900, k: 0};
+
+function startGame(stake, opp, color, friendly) {
+  const [m, inc] = TCS[S.tc];
+  addTx(`Entry: ${stakeLabel(stake)} match vs ${opp.n}`, -entryOf(stake));
+  G = {ch: new Chess(), stake, opp, color, inc: inc * 1000, clock: {w: m * 60000, b: m * 60000}, sel: null, last: null, live: true, friendly, tick: null, stamp: Date.now(), thinking: false};
+  $('potAmt').textContent = usd(stake * 2);
+  $('potNote').textContent = `Your entry ${usd(entryOf(stake))} · ${TCS[S.tc][2]} · ${friendly ? 'friend match' : 'rated cash match'}`;
+  $('oppBar').innerHTML = `${esc(opp.n)}<small>${opp.r}</small>`; $('meBar').innerHTML = `You<small>${S.rating}</small>`;
+  location.hash = 'game'; show('game'); drawBoard();
+  G.tick = setInterval(tick, 100);
+  if (color === 'b') botMove();
+}
+function tick() {
+  if (!G?.live) return;
+  const now = Date.now(), side = G.ch.turn(); G.clock[side] -= now - G.stamp; G.stamp = now;
+  if (G.clock[side] <= 0) { G.clock[side] = 0; return finish(side === G.color ? 'loss' : 'win', 'on time'); }
+  drawClocks();
+}
+const fmt = ms => { const s = Math.ceil(ms / 1000); return ms < 20000 ? (ms / 1000).toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function drawClocks() {
+  const me = G.color, op = me === 'w' ? 'b' : 'w', turn = G.ch.turn();
+  for (const [el, c] of [[$('meClock'), me], [$('oppClock'), op]]) { el.textContent = fmt(G.clock[c]); el.className = 'clock' + (G.live && turn === c ? (G.clock[c] < 20000 ? ' low' : ' run') : ''); }
+}
+function drawBoard() {
+  const ch = G.ch, b = ch.board(), flip = G.color === 'b', files = 'abcdefgh';
+  const targets = G.sel ? ch.moves({square: G.sel, verbose: true}) : [];
+  const kingSq = ch.inCheck() ? b.flat().find(p => p && p.type === 'k' && p.color === ch.turn())?.square : null;
+  let h = '';
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const r = flip ? 7 - i : i, f = flip ? 7 - j : j, sq = files[f] + (8 - r), p = b[r][f], t = targets.find(x => x.to === sq);
+    const cls = ['sq', (r + f) % 2 ? 'd' : 'l', G.last && (G.last.from === sq || G.last.to === sq) ? 'last' : '', G.sel === sq ? 'sel' : '', kingSq === sq ? 'chk' : ''].join(' ');
+    const label = `${sq}${p ? ', ' + (p.color === 'w' ? 'white ' : 'black ') + {k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn'}[p.type] : ''}`;
+    h += `<button type="button" class="${cls}" data-sq="${sq}" aria-label="${label}">${p ? `<span class="pc ${p.color}">${GLYPH[p.type]}&#xFE0E;</span>` : ''}${t ? `<span class="hint${p ? ' cap' : ''}"></span>` : ''}${j === 7 ? `<span class="co r">${8 - r}</span>` : ''}${i === 7 ? `<span class="co f">${files[f]}</span>` : ''}</button>`;
+  }
+  $('board').innerHTML = h;
+  const hist = ch.history(); let mv = '';
+  for (let k = 0; k < hist.length; k += 2) mv += `<span>${k / 2 + 1}.</span><span>${esc(hist[k])}</span><span>${esc(hist[k + 1] || '')}</span>`;
+  $('moves').innerHTML = mv; $('moves').scrollTop = 1e6;
+  drawClocks();
+}
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('[data-sq]'); if (!b || !G?.live || G.ch.turn() !== G.color || G.thinking) return;
+  const sq = b.dataset.sq, p = G.ch.get(sq);
+  if (G.sel) {
+    const mv = G.ch.moves({square: G.sel, verbose: true}).find(x => x.to === sq);
+    if (mv) { play({from: G.sel, to: sq, promotion: 'q'}); return; }
+  }
+  G.sel = p && p.color === G.color ? sq : null; drawBoard();
+});
+function play(m) {
+  const mv = G.ch.move(m); G.clock[mv.color] += G.inc; G.last = mv; G.sel = null; G.stamp = Date.now(); drawBoard();
+  if (checkEnd()) return;
+  if (G.ch.turn() !== G.color) botMove();
+}
+function checkEnd() {
+  const ch = G.ch;
+  if (ch.isCheckmate()) { finish(ch.turn() === G.color ? 'loss' : 'win', 'by checkmate'); return true; }
+  if (ch.isDraw() || ch.isStalemate()) { finish('draw', ch.isStalemate() ? 'by stalemate' : 'by rule'); return true; }
+  return false;
+}
+/* practice bot: a 2-ply search with mistakes mixed in, so it plays at a club-beginner level */
+function evaluate(ch) {
+  let s = 0; const b = ch.board();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const p = b[r][f]; if (!p) continue;
+    let v = VAL[p.type];
+    const centre = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - f)), home = p.color === 'w' ? 7 : 0;
+    if (p.type === 'n' || p.type === 'b') v += centre * 6 + (r !== home ? 18 : 0);
+    if (p.type === 'p') v += (f >= 2 && f <= 5 ? 6 : 1) * (p.color === 'w' ? 6 - r : r - 1) + (f >= 3 && f <= 4 ? centre * 3 : 0);
+    if (p.type === 'q' && r !== home && ch.history().length < 12) v -= 25;
+    s += p.color === 'w' ? v : -v;
+  }
+  return s;
+}
+function search(ch, depth, alpha, beta) {
+  if (ch.isCheckmate()) return -100000 - depth;
+  if (ch.isDraw()) return 0;
+  if (depth === 0) return (ch.turn() === 'w' ? 1 : -1) * evaluate(ch);
+  const ms = ch.moves({verbose: true}).sort((a, b) => (b.captured ? VAL[b.captured] : 0) - (a.captured ? VAL[a.captured] : 0));
+  let best = -Infinity;
+  for (const m of ms) { ch.move(m); const v = -search(ch, depth - 1, -beta, -alpha); ch.undo(); if (v > best) best = v; if (v > alpha) alpha = v; if (alpha >= beta) break; }
+  return best;
+}
+function botMove() {
+  G.thinking = true;
+  const delay = 500 + Math.random() * 1500, gid = G;
+  setTimeout(() => {
+    if (G !== gid || !G.live) return;
+    const book = {0: ['e4', 'd4', 'Nf3', 'c4'], 1: ['e5', 'c5', 'e6', 'd5', 'Nf6', 'c6']}[G.ch.history().length];
+    if (book) { const san = book[Math.floor(Math.random() * book.length)]; const ok = G.ch.moves().includes(san) ? san : null; if (ok) { const m = new Chess(G.ch.fen()).move(ok); G.thinking = false; play({from: m.from, to: m.to, promotion: 'q'}); return; } }
+    const ch = new Chess(G.ch.fen());
+    const scored = ch.moves({verbose: true}).map(m => { ch.move(m); const v = -search(ch, 1, -Infinity, Infinity) + Math.random() * 30; ch.undo(); return {m, v}; }).sort((a, b) => b.v - a.v);
+    const pick = Math.random() < 0.18 ? scored[Math.min(scored.length - 1, 1 + Math.floor(Math.random() * 3))] : scored[0];
+    G.thinking = false;
+    play({from: pick.m.from, to: pick.m.to, promotion: 'q'});
+  }, delay);
+}
+$('resignBtn').addEventListener('click', () => { if (!G?.live) return;
+  dialog(`<h3 id="dlgT">Resign this game?</h3><p>You lose your ${usd(G.stake)} stake.</p><div class="row"><button data-c>Keep playing</button><button class="primary" data-ok>Resign</button></div>`, d => {
+    d.querySelector('[data-c]').onclick = closeDlg; d.querySelector('[data-ok]').onclick = () => { closeDlg(); finish('loss', 'by resignation'); };
+  });
+});
+$('drawBtn').addEventListener('click', () => { if (!G?.live) return;
+  const even = Math.abs(evaluate(G.ch)) < 120 && G.ch.history().length > 30;
+  if (even) finish('draw', 'by agreement');
+  else dialog(`<h3 id="dlgT">Draw declined</h3><p>${esc(G.opp.n)} wants to play on.</p><div class="row"><button class="primary" data-ok>OK</button></div>`, d => d.querySelector('[data-ok]').onclick = closeDlg);
+});
+function finish(res, how) {
+  if (!G?.live) return;
+  G.live = false; clearInterval(G.tick); drawBoard();
+  const st = G.stake, delta = res === 'win' ? 9 : res === 'loss' ? -9 : 0;
+  S.games++; S.rating += delta; S[res === 'win' ? 'w' : res === 'loss' ? 'l' : 'd']++;
+  if (res === 'win') addTx(`Won vs ${G.opp.n}`, st * 2); else if (res === 'draw') addTx(`Draw vs ${G.opp.n}: stake returned`, st); else save();
+  const title = res === 'win' ? 'You won' : res === 'loss' ? 'You lost' : 'Draw';
+  const money = res === 'win' ? `<b class="up">+${usd(st * 2)}</b> added to your balance` : res === 'loss' ? `Your ${usd(st)} stake went to ${esc(G.opp.n)}` : `Your ${usd(st)} stake was returned`;
+  const hold = res === 'win' && st * 2 > 100 ? '<p class="note">Winnings over $100 are held up to 24 hours while the game gets its fair-play check.</p>' : '';
+  dialog(`<h3 id="dlgT">${title} ${esc(how)}</h3><p>${money}. Rating ${delta >= 0 ? '+' : '−'}${Math.abs(delta)} (now ${S.rating}).</p>
+    <p class="fp" style="margin-top:0"><i></i>Fair-play check: no problems found in this game.</p>${hold}
+    <div class="row"><button data-c>Back to lobby</button><button class="primary" data-ok>Play again</button></div>`, d => {
+      d.querySelector('[data-c]').onclick = () => { closeDlg(); G = null; location.hash = 'play'; };
+      d.querySelector('[data-ok]').onclick = () => { const stake = st, friend = G.friendly ? S.friends.find(f => f.n === G.opp.n) : null; closeDlg(); G = null; location.hash = 'play'; S.bal >= entryOf(stake) ? matchmake(stake, friend) : (location.hash = 'wallet'); };
+    });
+  renderAll();
+}
+
+show(location.hash.slice(1) || 'play');
+}
+</script>
+</body>
+</html>
