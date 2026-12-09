@@ -23,3 +23,10 @@ test('Stockfish screen tells engine play from human-like play', { skip: !engineP
     assert.ok(!screen(s.b, 1500).flagged);
   } finally { engine.quit(); }
 });
+
+test('a broken Stockfish fails with an error instead of hanging', async () => {
+  const engine = new Engine('/bin/false');
+  await assert.rejects(engine.init(), /Stockfish stopped/);
+  const missing = new Engine('/nonexistent/stockfish');
+  await assert.rejects(missing.init());
+});

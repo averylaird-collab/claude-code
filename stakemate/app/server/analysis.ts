@@ -18,7 +18,8 @@ export function enginePath(): string | null {
 /** A long-running Stockfish process speaking UCI. Commands are serialised. */
 export class Engine {
   private proc: ChildProcessWithoutNullStreams;
-  private waiters: { test: (l: string) => boolean; resolve: () => void }[] = [];
+  private waiters: { test: (l: string) => boolean; resolve: () => void; reject: (e: Error) => void }[] = [];
+  private dead: Error | null = null;
   private lines: string[] = [];
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -29,9 +30,20 @@ export class Engine {
       const w = this.waiters[0];
       if (w && w.test(l)) { this.waiters.shift(); w.resolve(); }
     });
+    // If Stockfish can't start or crashes, fail loudly instead of waiting forever.
+    const fail = (e: Error) => { this.dead ??= e; for (const w of this.waiters.splice(0)) w.reject(this.dead); };
+    this.proc.on('error', fail);
+    this.proc.on('exit', code => fail(new Error(`Stockfish stopped (exit code ${code}).`)));
+    this.proc.stdin.on('error', () => {});
   }
-  private send(cmd: string) { this.proc.stdin.write(cmd + '\n'); }
-  private until(test: (l: string) => boolean) { return new Promise<void>(resolve => this.waiters.push({ test, resolve })); }
+  private send(cmd: string) { if (!this.dead) this.proc.stdin.write(cmd + '\n'); }
+  private until(test: (l: string) => boolean, ms = 60_000) {
+    if (this.dead) return Promise.reject(this.dead);
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { this.proc.kill(); reject(new Error('Stockfish did not answer in time.')); }, ms);
+      this.waiters.push({ test, resolve: () => { clearTimeout(timer); resolve(); }, reject: e => { clearTimeout(timer); reject(e); } });
+    });
+  }
 
   async init() {
     this.send('uci'); await this.until(l => l === 'uciok');
@@ -57,7 +69,7 @@ export class Engine {
     this.chain = job.catch(() => {});
     return job;
   }
-  quit() { this.send('quit'); }
+  quit() { this.send('quit'); this.proc.kill(); }
 }
 
 /** Centipawn loss and engine-match rate for each side. A position's score is reused as the score after the previous move. */

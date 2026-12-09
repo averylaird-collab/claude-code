@@ -199,6 +199,7 @@ export class Hub {
   private async runAnalysis() {
     if (this.closed || this.analysing || !this.analysisQueue.length) return;
     this.analysing = true;
+    let current: string | null = null;
     try {
       if (!this.engine) {
         const path = enginePath();
@@ -206,7 +207,7 @@ export class Hub {
         this.engine = new Engine(path); await this.engine.init();
       }
       while (this.analysisQueue.length && !this.closed) {
-        const id = this.analysisQueue.shift()!;
+        const id = this.analysisQueue.shift()!; current = id;
         const row = this.store.db.prepare('SELECT * FROM games WHERE id = ?').get(id) as { moves: string; white_id: number; black_id: number; white_rating: number; black_rating: number } | undefined;
         if (!row) continue;
         const moves = row.moves ? row.moves.split(' ') : [];
@@ -227,7 +228,11 @@ export class Hub {
         this.store.db.prepare("UPDATE games SET analysis_status = 'done' WHERE id = ?").run(id);
       }
     } catch (e) {
-      console.error('Analysis failed', e);
+      // Keep the game queued, restart the engine and try again in a minute. Nothing is lost: unfinished games stay 'pending'.
+      console.error('Fair-play analysis failed; retrying in 60 s.', (e as Error).message);
+      if (current) this.analysisQueue.unshift(current);
+      this.engine?.quit(); this.engine = null;
+      if (!this.closed) setTimeout(() => this.runAnalysis(), 60_000).unref();
     } finally { this.analysing = false; }
   }
   /** A player's last 20 analysed games combined, weighted by moves analysed. */
