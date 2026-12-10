@@ -56,7 +56,7 @@ export interface ChallengeView { id: string; from: { id: number; name: string };
 
 export type ClientMsg =
   | { t: 'queue'; tc: TimeControl; camera?: boolean; casual?: boolean }
-  | { t: 'bot'; level: number; tc: GameClock; color: Color | 'random' }
+  | { t: 'bot'; level: number; tc: GameClock; color: Color | 'random'; keepQueue?: boolean }
   | { t: 'unqueue' }
   | { t: 'move'; gameId: string; uci: string }
   | { t: 'resign'; gameId: string }

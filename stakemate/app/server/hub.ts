@@ -117,7 +117,7 @@ export class Hub {
   handle(user: User, ws: WebSocket, m: ClientMsg): string | null {
     switch (m.t) {
       case 'queue': return this.joinQueue(user, m.tc, m.camera === true, m.casual === true);
-      case 'bot': return this.startBotGame(user, m.level, m.tc, m.color);
+      case 'bot': return this.startBotGame(user, m.level, m.tc, m.color, m.keepQueue === true);
       case 'unqueue': this.queue.leave(user.id); this.toUser(user.id, { t: 'queue', status: 'idle' }); return null;
       case 'move': case 'resign': case 'draw': case 'abort': {
         const g = this.games.get(m.gameId);
@@ -162,6 +162,8 @@ export class Hub {
       g.checkCamera();
     }
     for (const [a, b] of this.queue.pairs(now)) {
+      // A computer game played while waiting ends when the real match is found.
+      for (const e of [a, b]) { const busy = this.activeGame(e.userId); if (busy?.bot) busy.abandon(); }
       const [w, bl] = Math.random() < 0.5 ? [a, b] : [b, a];
       this.startGame(a.tc, w.userId, bl.userId, 'queue', !!a.camera, !!a.casual);
     }
@@ -226,12 +228,16 @@ export class Hub {
   private broadcast(g: LiveGame) { const v = g.view(); for (const ws of this.watchers.get(g.id) ?? []) this.send(ws, { t: 'game', game: v }); }
 
   // ---------- games against the computer ----------
-  private startBotGame(user: User, level: unknown, tc: unknown, color: unknown): string | null {
+  /** keepQueue: play the computer while waiting for a person; the computer game ends when a match is found. */
+  private startBotGame(user: User, level: unknown, tc: unknown, color: unknown, keepQueue = false): string | null {
     if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > BOT_LEVELS) return 'Pick a level from 1 to 10.';
     if (tc !== 'none' && !isTimeControl(tc)) return 'Pick a clock.';
     if (color !== 'w' && color !== 'b' && color !== 'random') return 'Pick a color.';
     if (this.activeGame(user.id)) return 'Finish your current game first.';
-    this.queue.leave(user.id);
+    const waiting = this.queue.get(user.id);
+    if (keepQueue && waiting?.camera) return 'Camera-checked matches need your full attention: no computer games while you wait.';
+    const stay = keepQueue && !!waiting;
+    if (!stay) this.queue.leave(user.id);
     const mine: Color = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
     const me = { id: user.id, name: user.username, rating: Math.round(this.store.rating(user.id, tc === 'none' ? 'rapid' : TIME_CONTROLS[tc].perf).rating), provisional: false };
     const cpu = { id: 0, name: `Stockfish level ${level}`, rating: 0, provisional: false };
@@ -239,7 +245,7 @@ export class Hub {
     const g = new LiveGame(tc, w, b, 'bot', game => { this.broadcast(game); this.botTurn(game); }, game => this.finish(game), this.t);
     g.bot = { level, color: mine === 'w' ? 'b' : 'w' };
     this.games.set(g.id, g);
-    this.toUser(user.id, { t: 'queue', status: 'idle' });
+    if (!stay) this.toUser(user.id, { t: 'queue', status: 'idle' });
     for (const ws of this.sockets.get(user.id) ?? []) this.watch(ws, g.id);
     this.broadcast(g);
     this.botTurn(g);

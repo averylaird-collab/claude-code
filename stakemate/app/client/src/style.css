@@ -387,3 +387,29 @@ a.btnlink{display:inline-flex;align-items:center;justify-content:center;text-dec
 .guest-perks li::before{content:"✓";color:var(--gold);font-weight:700;margin-right:10px}
 a.primary{background:var(--btn);border:1px solid var(--btn);color:var(--onBtn);font-weight:600}
 a.primary:hover{opacity:.88}
+
+/* while you wait */
+.wait-opts{display:grid;gap:8px;margin:18px 0 6px;text-align:left}
+.wait-opts .eyebrow{margin:0 0 2px;text-align:center}
+.wait-opt{display:grid;gap:2px;padding:12px 16px;border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;text-align:left;cursor:pointer;min-height:0;font:inherit}
+.wait-opt:hover{border-color:var(--gold)}
+.wait-opt b{font-size:15px}
+.wait-opt small{color:var(--soft);font-size:12px;font-weight:400}
+.queuebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:9px 16px;background:var(--tint);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.queuebar .sub{font-weight:400;color:var(--soft);font-size:13px}
+.queuebar .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:qpulse 1.4s ease-in-out infinite}
+@keyframes qpulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.queuebar .dot{animation:none}}
+
+/* puzzles */
+.pz-card h2{font-size:30px}
+.pz-change{margin:12px 0 0;font-weight:600}
+.pz-change.up{color:var(--pos)}.pz-change.down{color:var(--neg)}
+.pz-hint{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--tint)}
+.pz-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0 6px}
+.pz-stats div{padding:12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:2px}
+.pz-stats span{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+.pz-stats b{font:400 30px var(--serif)}
+.pz-stats small{font:500 12px var(--sans);color:var(--soft)}
+.pz-card .row button{flex:0 1 auto;white-space:nowrap}
+.queuebar .sub{margin:0}

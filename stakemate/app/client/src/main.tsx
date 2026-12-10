@@ -11,6 +11,8 @@ import './settings.ts'; // applies the saved light/dark choice before the first 
 import { api, type Me } from './api.ts';
 import { LiveProvider, useLive } from './live.tsx';
 import { Auth, ResetPassword, ClaimAccount } from './Auth.tsx';
+import { PuzzlesPage } from './Puzzles.tsx';
+import { QueueBar } from './Play.tsx';
 import { Play } from './Play.tsx';
 import { GamePage } from './Game.tsx';
 import { FriendsPage } from './Friends.tsx';
@@ -47,7 +49,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
       <header className="top">
         <a className="brand" href="#/play"><Logo />Prizemate</a>
         <nav aria-label="Main">
-          {nav('play', 'Play')}{!me.guest && nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
+          {nav('play', 'Play')}{nav('puzzles', 'Puzzles')}{!me.guest && nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
           {me.admin && nav('review', 'Fair play')}{me.admin && nav('feedback', 'Feedback')}
         </nav>
         <div className="bal">
@@ -61,8 +63,10 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
       {live.activeGameId && page !== 'game'
         ? <div className="banner live">You have a game in progress. <a href={'#/game/' + live.activeGameId}>Back to the board</a></div>
         : <div className="banner"><span><b>Free beta</b> · {me.guest ? <>playing as a guest · <a href="#/join">save your progress</a></> : 'ratings only, no money yet'}</span></div>}
+      {page !== 'play' && page !== '' && <QueueBar />}
       <main>
         {page === 'game' && arg ? <GamePage id={arg} me={me} onEnd={refreshMe} />
+          : page === 'puzzles' ? <PuzzlesPage />
           : page === 'join' ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/play'; }} />
           : page === 'friends' ? (me.guest ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/friends'; }} /> : <FriendsPage me={me} />)
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />

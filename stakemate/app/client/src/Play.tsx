@@ -207,10 +207,34 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
             <h3>Finding an opponent</h3>
             <p className="sub" style={{ margin: '4px 0 0' }}>{q.tc}{q.camera ? ' · camera-checked' : ''}{q.casual ? ' · casual · near your level' : ` · within ±${q.band} of your rating`}</p>
             <p className="timer">{fmtWait(Date.now() - q.since)}</p>
+            {!q.camera && (
+              <div className="wait-opts">
+                <p className="eyebrow">While you wait</p>
+                <a className="wait-opt" href="#/puzzles"><b>Solve puzzles</b><small>You keep your place in line</small></a>
+                <button type="button" className="wait-opt" onClick={() => live.send({ t: 'bot', level: Math.min(BOT_LEVELS, Math.max(1, Number(localStorage.getItem('sm.botLevel')) || 3)), tc: 'none', color: 'random', keepQueue: true })}>
+                  <b>Play the computer</b><small>It ends when we find your opponent</small>
+                </button>
+              </div>
+            )}
             <div className="row"><button type="button" onClick={() => { live.send({ t: 'unqueue' }); if (q.camera) stopCamera(); }}>Cancel</button></div>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/** On other pages: a slim reminder that you're still in line, with a way out. */
+export function QueueBar() {
+  const live = useLive(), q = live.queue;
+  const [, tick] = useState(0);
+  useEffect(() => { if (!q) return; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, [q]);
+  if (!q) return null;
+  return (
+    <div className="queuebar" role="status">
+      <span className="dot" /> Looking for a {q.tc}{q.casual ? ' casual' : ''} game · {fmtWait(Date.now() - q.since)}
+      <span className="sub">We'll take you to the board when it starts.</span>
+      <button type="button" className="linkbtn" onClick={() => live.send({ t: 'unqueue' })}>Stop looking</button>
+    </div>
   );
 }
