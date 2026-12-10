@@ -141,7 +141,7 @@ export function createApp(dbFile?: string): App {
   // ----- fair-play review (admins only) -----
   const admin = (req: Request, res: Response, next: NextFunction) => (isAdmin(me(req)) ? next() : void res.status(403).json({ error: 'Reviewers only.' }));
   app.get('/api/review', auth, admin, (_req, res) => {
-    const flags = db.prepare(`SELECT a.*, u.username, u.banned, g.tc, g.result, g.ended_at, g.white_rating, g.black_rating, g.moves,
+    const flags = db.prepare(`SELECT a.*, u.username, u.banned, g.tc, g.result, g.ended_at, g.white_rating, g.black_rating, g.moves, g.camera,
         w.username AS white_name, b.username AS black_name
       FROM analysis a JOIN users u ON u.id = a.user_id JOIN games g ON g.id = a.game_id JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id
       WHERE a.flagged = 1 ORDER BY (a.review_status = 'open') DESC, g.ended_at DESC LIMIT 100`).all() as Record<string, unknown>[];
@@ -165,6 +165,45 @@ export function createApp(dbFile?: string): App {
     let refunded = 0;
     if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); refunded = store.refundVictims(row.user_id); }
     res.json({ ok: true, refunded });
+  });
+
+  // ----- camera-checked matches -----
+  app.post('/api/proctor/consent', auth, (req, res) => {
+    if (req.body?.adult !== true || req.body?.agree !== true) return void res.status(400).json({ error: 'Confirm you are 18 or older and agree to the camera recording.' });
+    store.setCameraConsent(me(req).id); res.json({ ok: true });
+  });
+  // One JPEG picture of the player's camera or screen, taken by their browser during the game.
+  app.post('/api/proctor/:gameId/snap', express.raw({ type: 'image/jpeg', limit: '400kb' }), auth, (req, res) => {
+    const kind = req.query.kind, data = req.body;
+    if (kind !== 'cam' && kind !== 'screen') return void res.status(400).json({ error: 'Unknown picture.' });
+    if (!Buffer.isBuffer(data) || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) return void res.status(400).json({ error: 'Send a JPEG picture.' });
+    const note = typeof req.query.note === 'string' ? req.query.note.slice(0, 80) : '';
+    const err = hub.proctorSnap(me(req), String(req.params.gameId), kind, req.query.ok === '1', note, data);
+    if (err) return void res.status(err.status).json({ error: err.error });
+    res.json({ ok: true });
+  });
+  // Reviewers: recent camera-checked games, the pictures of one game, and one picture.
+  app.get('/api/proctor', auth, admin, (_req, res) => {
+    res.json({ games: db.prepare(`SELECT g.id, g.tc, g.result, g.reason, g.ended_at, w.username AS white_name, b.username AS black_name,
+        (SELECT COUNT(*) FROM proctor_snaps s WHERE s.game_id = g.id) AS snaps
+      FROM games g JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id WHERE g.camera = 1 ORDER BY g.ended_at DESC LIMIT 50`).all() });
+  });
+  app.get('/api/proctor/snap/:id', auth, admin, (req, res) => {
+    const row = db.prepare('SELECT data FROM proctor_snaps WHERE id = ?').get(Number(req.params.id)) as { data: Uint8Array } | undefined;
+    if (!row) return void res.status(404).json({ error: 'Picture not found (pictures are deleted after 30 days).' });
+    res.set({ 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }).send(Buffer.from(row.data));
+  });
+  app.get('/api/proctor/:gameId', auth, admin, (req, res) => {
+    const id = String(req.params.gameId);
+    const g = db.prepare(`SELECT g.id, g.tc, g.result, g.reason, g.moves, g.started_at, g.ended_at, g.white_id, g.black_id, g.white_rating, g.black_rating,
+        w.username AS white_name, b.username AS black_name FROM games g JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id WHERE g.id = ?`).get(id) as
+      { white_id: number } & Record<string, unknown> | undefined;
+    const live = hub.games.get(id);
+    if (!g && !live) return void res.status(404).json({ error: 'Game not found.' });
+    const whiteId = g ? g.white_id : live!.white.id;
+    const snaps = (db.prepare('SELECT id, user_id, kind, at, ply, ok, note FROM proctor_snaps WHERE game_id = ? ORDER BY at').all(id) as { user_id: number }[])
+      .map(s => ({ ...s, color: s.user_id === whiteId ? 'w' : 'b' }));
+    res.json({ game: g ?? { id, live: true, white_name: live!.white.name, black_name: live!.black.name, tc: live!.tcKey, moves: live!.moves.join(' '), started_at: live!.startedAt }, snaps });
   });
 
   app.get('/api/feedback', auth, admin, (_req, res) => {

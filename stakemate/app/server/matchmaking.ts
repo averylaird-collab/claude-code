@@ -1,7 +1,7 @@
 // Rating-band matchmaking: start within 50 points, widen by 50 every 15 seconds, never beyond MAX_BAND.
 import type { TimeControl } from '../shared/protocol.ts';
 
-export interface QueueEntry { userId: number; tc: TimeControl; rating: number; joinedAt: number }
+export interface QueueEntry { userId: number; tc: TimeControl; rating: number; joinedAt: number; camera?: boolean }
 
 export const START_BAND = 50, BAND_STEP = 50, STEP_MS = 15_000;
 export const maxBand = () => Number(process.env.MAX_BAND) || 150;
@@ -24,7 +24,7 @@ export class MatchQueue {
       if (used.has(a.userId)) continue;
       let best: QueueEntry | null = null;
       for (const b of waiting) {
-        if (b.userId === a.userId || used.has(b.userId) || b.tc !== a.tc) continue;
+        if (b.userId === a.userId || used.has(b.userId) || b.tc !== a.tc || !!b.camera !== !!a.camera) continue;
         const gap = Math.abs(a.rating - b.rating);
         if (gap > Math.min(bandFor(now - a.joinedAt), bandFor(now - b.joinedAt))) continue;
         if (!best || gap < Math.abs(a.rating - best.rating)) best = b;

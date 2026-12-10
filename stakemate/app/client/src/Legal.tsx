@@ -38,10 +38,12 @@ export function Terms() {
         <li>You must be at least 13 years old. If you are under 18, you should have a parent's or guardian's permission.</li>
         <li>One account per person. Don't create extra accounts, share your account or let someone else play on it.</li>
         <li>Give a real email address and keep your password private. You are responsible for what happens on your account.</li>
+        <li>Camera-checked matches are for players 18 or older only.</li>
       </ul>
 
       <h2>3. Fair play</h2>
       <p>Your games must be played by you alone, without help from chess engines, other software or other people. Our <a href="#/fair-play">Fair Play rules</a> explain what isn't allowed and how we check games. They are part of these terms.</p>
+      <p><b>Camera-checked matches</b> are optional. If you choose one, you agree to keep your webcam on, share your entire screen and use one screen only for the whole game, and to pictures of your camera and screen being taken and kept as our <a href="#/privacy">Privacy Policy</a> describes. If your camera or screen sharing is off for 45 seconds, you lose the game (or it is cancelled if it hasn't really started). When cash matches arrive, larger ones will require this.</p>
 
       <h2>4. How to behave</h2>
       <p>Don't:</p>
@@ -97,6 +99,7 @@ export function Privacy() {
         <li><b>Account details:</b> your username, email address and password. Your password is stored only in scrambled form (a bcrypt hash), so we can't read it.</li>
         <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive.</li>
         <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
+        <li><b>Camera-checked matches (only if you choose one):</b> during the game, your browser sends us a small picture from your webcam and a picture of your whole screen every 10 seconds, plus a screen picture when you leave the game page. Pictures show whatever your camera and screen show, so keep private things off your screen. We also record whether your camera looked covered and whether a second monitor was connected. We don't record sound, and we don't use face recognition or create face scans or other biometric data.</li>
         <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. Codes older than 30 days are deleted.</li>
         <li><b>Feedback:</b> anything you send with the Feedback button, plus the page you were on and your browser and screen size, to help us fix problems.</li>
         <li><b>Technical data:</b> your IP address is used briefly to limit repeated login and sign-up attempts; we keep the address itself in memory only, not in our database. Our hosting provider may keep server logs that include IP addresses for a limited time.</li>
@@ -119,12 +122,13 @@ export function Privacy() {
       <ul>
         <li><b>Other players</b> can see your username, ratings, online status, game history and the moves of your games.</li>
         <li><b>Nobody else</b> can see your email address or password.</li>
+        <li><b>Camera pictures</b> can be seen only by Stakemate's fair-play reviewers. Your opponent can't see them, and we never publish them.</li>
         <li><b>Our hosting provider</b> (Render, in the United States) stores and processes data for us so the site can run. Fonts and chess pieces are served from our own site, not loaded from other companies.</li>
         <li>We may share information if the law requires it, or to protect players or Stakemate from harm or fraud.</li>
       </ul>
 
       <h2>How long we keep it</h2>
-      <p>We keep your information while your account exists. When you delete your account, we remove your username, email address, password, login sessions, connection codes and friends list. Your finished games and ratings stay, shown under an anonymous name like "deleted-42", so other players' game histories stay correct. Feedback you sent is kept without your device details. During the beta, data may also be deleted when we reset the site.</p>
+      <p>We keep your information while your account exists. When you delete your account, we remove your username, email address, password, login sessions, connection codes and friends list. Your finished games and ratings stay, shown under an anonymous name like "deleted-42", so other players' game histories stay correct. Feedback you sent is kept without your device details. Camera pictures are deleted after 30 days, or sooner if storage runs low; pictures from a game that is being reviewed are kept until the review is finished, and pictures that led to a suspension are kept for up to 180 days in case of an appeal. Deleting your account deletes your camera pictures straight away. During the beta, data may also be deleted when we reset the site.</p>
 
       <h2>Keeping it safe</h2>
       <p>Passwords are hashed, the login cookie can't be read by scripts on the page, and the live site uses an encrypted connection (HTTPS). No system is perfectly secure, so please use a password you don't use anywhere else.</p>
@@ -168,6 +172,15 @@ export function FairPlay() {
       <p>We also look at how long each move took, whether your game page was hidden or left while it was your move, and signs of two accounts working together (such as the same internet connection, or a run of quick, one-sided results between the same players).</p>
       <p>Anything unusual is sent to a person for review. <b>A computer flag alone never bans anyone.</b> Reviewers look at the games and the player's history before deciding. No check is perfect, and we keep improving them.</p>
       <p>Games against the computer opponent are just for fun and aren't checked.</p>
+
+      <h2>Camera-checked matches</h2>
+      <p>For a stronger check, you can choose a camera-checked match (computer only, 18 or older). Both players:</p>
+      <ul>
+        <li>keep their webcam on, showing their face, for the whole game;</li>
+        <li>share their entire screen (not a window or tab), with no second monitor connected;</li>
+        <li>keep the camera uncovered and the room light enough to see them.</li>
+      </ul>
+      <p>A picture of each player's camera and screen is taken every 10 seconds, and of the screen whenever they leave the game page. Reviewers look at them alongside the move analysis. If a player's camera or screen sharing is off for 45 seconds, they lose the game, just like running out of time; before the first two moves, the game is cancelled instead. When cash matches arrive, matches of $100 or more will require a camera check.</p>
 
       <h2>Limits that keep games fair</h2>
       <ul>

@@ -8,7 +8,7 @@ import { update, matchRating, PROVISIONAL_RD } from './glicko.ts';
 import type { Store, User } from './store.ts';
 import { Engine, analyseGame, enginePath, screen } from './analysis.ts';
 import { EMPTY, addEvidence, judge, scores, timing } from './fairplay.ts';
-import { TIME_CONTROLS, BOT_LEVELS, isTimeControl, type ChallengeView, type ClientMsg, type Color, type ServerMsg, type TimeControl } from '../shared/protocol.ts';
+import { TIME_CONTROLS, BOT_LEVELS, isTimeControl, type ChallengeView, type ClientMsg, type Color, type ServerMsg, type SnapKind, type TimeControl } from '../shared/protocol.ts';
 
 const CHALLENGE_MS = 60_000;
 
@@ -20,6 +20,8 @@ const ABORT_LIMIT = 3, ABORT_WINDOW_MS = 60 * 60_000, ABORT_COOLDOWN_MS = 10 * 6
 const DAY_MS = 24 * 60 * 60_000;
 const NEW_PLAYER_GAMES = 10, NEW_PLAYER_FLOOR = 1900; // see runAnalysis
 const round2 = (x: number) => Math.round(x * 100) / 100;
+const SNAP_MIN_GAP_MS = 2000; // at most one camera or screen picture per player every 2 seconds
+const snapBudget = () => (Number(process.env.PROCTOR_MAX_MB) || 200) * 1024 * 1024; // camera pictures kept on disk, at most
 
 export class Hub {
   readonly queue = new MatchQueue();
@@ -35,9 +37,14 @@ export class Hub {
   /** Recent aborts per player (in memory), to stop aborting until a weaker opponent comes along. */
   private aborts = new Map<number, number[]>();
   private pairTimer: NodeJS.Timeout;
+  private pruneTimer: NodeJS.Timeout;
+  private snapAt = new Map<string, number>(); // `${userId}:${kind}` -> last picture time
 
   constructor(readonly store: Store, private t: Timers = realTimers) {
     this.pairTimer = setInterval(() => this.pairTick(), 1000);
+    this.pruneTimer = setInterval(() => this.store.pruneSnaps(this.t.now(), snapBudget()), 60 * 60_000);
+    this.pruneTimer.unref();
+    this.store.pruneSnaps(this.t.now(), snapBudget());
     const pending = store.db.prepare("SELECT id FROM games WHERE analysis_status = 'pending' ORDER BY ended_at").all() as { id: string }[];
     this.analysisQueue.push(...pending.map(r => r.id));
     this.runAnalysis();
@@ -45,7 +52,7 @@ export class Hub {
   private closed = false;
   /** Stop pairing, let any running analysis finish its current game, then stop the engine. */
   async close() {
-    this.closed = true; clearInterval(this.pairTimer); this.analysisQueue.length = 0;
+    this.closed = true; clearInterval(this.pairTimer); clearInterval(this.pruneTimer); this.analysisQueue.length = 0;
     for (const c of this.challenges.values()) clearTimeout(c.timer);
     for (const g of this.games.values()) g.dispose();
     await this.analysisIdle(); this.engine?.quit(); this.bot.quit();
@@ -61,7 +68,7 @@ export class Hub {
     this.send(ws, { t: 'hello', userId: user.id, activeGameId: active?.id ?? null });
     if (active) { this.watch(ws, active.id); this.send(ws, { t: 'game', game: active.view() }); }
     const q = this.queue.get(user.id);
-    if (q) this.send(ws, { t: 'queue', status: 'searching', tc: q.tc, band: bandFor(this.t.now() - q.joinedAt), waitedMs: this.t.now() - q.joinedAt });
+    if (q) this.send(ws, { t: 'queue', status: 'searching', tc: q.tc, camera: q.camera, band: bandFor(this.t.now() - q.joinedAt), waitedMs: this.t.now() - q.joinedAt });
     for (const c of this.challenges.values()) if (c.to.id === user.id || c.from.id === user.id) this.send(ws, { t: 'challenge', challenge: this.cview(c) });
 
     // A bad frame (too large, malformed) closes just this connection instead of crashing the server.
@@ -109,7 +116,7 @@ export class Hub {
 
   handle(user: User, ws: WebSocket, m: ClientMsg): string | null {
     switch (m.t) {
-      case 'queue': return this.joinQueue(user, m.tc);
+      case 'queue': return this.joinQueue(user, m.tc, m.camera === true);
       case 'bot': return this.startBotGame(user, m.level, m.tc, m.color);
       case 'unqueue': this.queue.leave(user.id); this.toUser(user.id, { t: 'queue', status: 'idle' }); return null;
       case 'move': case 'resign': case 'draw': case 'abort': {
@@ -120,7 +127,7 @@ export class Hub {
       }
       case 'blur': { this.games.get(m.gameId)?.blur(user.id); return null; }
       case 'watch': { const g = this.games.get(m.gameId); if (g) { this.watch(ws, g.id); this.send(ws, { t: 'game', game: g.view() }); } return null; }
-      case 'challenge': return this.challenge(user, m.to, m.tc);
+      case 'challenge': return this.challenge(user, m.to, m.tc, m.camera === true);
       case 'challenge-accept': return this.acceptChallenge(user, m.id);
       case 'challenge-decline': case 'challenge-cancel': {
         const c = this.challenges.get(m.id);
@@ -133,32 +140,37 @@ export class Hub {
   }
 
   // ---------- matchmaking ----------
-  private joinQueue(user: User, tc: TimeControl): string | null {
+  private joinQueue(user: User, tc: TimeControl, camera = false): string | null {
     if (!isTimeControl(tc)) return 'Pick a time control.';
+    if (camera && !this.store.cameraConsent(user.id)) return 'Finish the camera check first.';
     if (user.banned) return 'This account is suspended.';
     if (this.activeGame(user.id)) return 'Finish your current game first.';
     const wait = this.abortCooldown(user.id);
     if (wait > 0) return `You aborted several games in a row. You can look for a new game in ${Math.ceil(wait / 60_000)} min.`;
     const r = this.store.rating(user.id, TIME_CONTROLS[tc].perf);
-    this.queue.join({ userId: user.id, tc, rating: matchRating(r.rating, r.peak), joinedAt: this.t.now() });
-    this.toUser(user.id, { t: 'queue', status: 'searching', tc, band: bandFor(0), waitedMs: 0 });
+    this.queue.join({ userId: user.id, tc, rating: matchRating(r.rating, r.peak), joinedAt: this.t.now(), camera });
+    this.toUser(user.id, { t: 'queue', status: 'searching', tc, camera, band: bandFor(0), waitedMs: 0 });
     this.pairTick();
     return null;
   }
   pairTick() {
     const now = this.t.now();
-    for (const g of this.games.values()) if (g.untimed && g.status === 'started' && now - g.lastMoveAt > BOT_IDLE_MS) g.abandon();
+    for (const g of this.games.values()) {
+      if (g.untimed && g.status === 'started' && now - g.lastMoveAt > BOT_IDLE_MS) g.abandon();
+      g.checkCamera();
+    }
     for (const [a, b] of this.queue.pairs(now)) {
       const [w, bl] = Math.random() < 0.5 ? [a, b] : [b, a];
-      this.startGame(a.tc, w.userId, bl.userId, 'queue');
+      this.startGame(a.tc, w.userId, bl.userId, 'queue', !!a.camera);
     }
-    for (const e of this.queue.all()) this.toUser(e.userId, { t: 'queue', status: 'searching', tc: e.tc, band: bandFor(now - e.joinedAt), waitedMs: now - e.joinedAt });
+    for (const e of this.queue.all()) this.toUser(e.userId, { t: 'queue', status: 'searching', tc: e.tc, camera: e.camera, band: bandFor(now - e.joinedAt), waitedMs: now - e.joinedAt });
   }
 
   // ---------- friend challenges ----------
-  private cview(c: Challenge): ChallengeView { return { id: c.id, from: c.from, to: c.to, tc: c.tc, expiresAt: c.expiresAt }; }
-  private challenge(user: User, to: number, tc: TimeControl): string | null {
+  private cview(c: Challenge): ChallengeView { return { id: c.id, from: c.from, to: c.to, tc: c.tc, camera: c.camera, expiresAt: c.expiresAt }; }
+  private challenge(user: User, to: number, tc: TimeControl, camera = false): string | null {
     if (!isTimeControl(tc)) return 'Pick a time control.';
+    if (camera && !this.store.cameraConsent(user.id)) return 'Finish the camera check first.';
     if (user.banned) return 'This account is suspended.';
     const target = this.store.userById(to);
     if (!target || !this.store.areFriends(user.id, to)) return 'You can only challenge friends.';
@@ -166,7 +178,7 @@ export class Hub {
     if (this.activeGame(user.id)) return 'Finish your current game first.';
     if ([...this.challenges.values()].some(c => c.from.id === user.id && c.to.id === to)) return 'You already challenged them.';
     const id = randomBytes(6).toString('base64url');
-    const c: Challenge = { id, from: { id: user.id, name: user.username }, to: { id: to, name: target.username }, tc, expiresAt: this.t.now() + CHALLENGE_MS,
+    const c: Challenge = { id, from: { id: user.id, name: user.username }, to: { id: to, name: target.username }, tc, camera, expiresAt: this.t.now() + CHALLENGE_MS,
       timer: setTimeout(() => this.closeChallenge(c, 'expired'), CHALLENGE_MS) };
     this.challenges.set(id, c);
     const v = this.cview(c);
@@ -182,21 +194,23 @@ export class Hub {
     const c = this.challenges.get(id);
     if (!c || c.to.id !== user.id) return 'That challenge is no longer open.';
     if (user.banned) return 'This account is suspended.';
+    if (c.camera && !this.store.cameraConsent(user.id)) return 'Finish the camera check first.';
     if (this.activeGame(user.id) || this.activeGame(c.from.id)) return 'One of you is already in a game.';
     if (!this.isOnline(c.from.id)) { this.closeChallenge(c, 'expired'); return `${c.from.name} went offline.`; }
     this.closeChallenge(c, 'accepted');
     this.queue.leave(user.id); this.queue.leave(c.from.id);
     const [w, b] = Math.random() < 0.5 ? [c.from.id, user.id] : [user.id, c.from.id];
-    this.startGame(c.tc, w, b, 'friend');
+    this.startGame(c.tc, w, b, 'friend', !!c.camera);
     return null;
   }
 
   // ---------- games ----------
-  startGame(tc: TimeControl, whiteId: number, blackId: number, source: 'queue' | 'friend') {
+  startGame(tc: TimeControl, whiteId: number, blackId: number, source: 'queue' | 'friend', camera = false) {
     const perf = TIME_CONTROLS[tc].perf;
     const seat = (id: number) => { const u = this.store.userById(id)!, r = this.store.rating(id, perf); return { id, name: u.username, rating: Math.round(r.rating), provisional: r.rd >= PROVISIONAL_RD }; };
     const g = new LiveGame(tc, seat(whiteId), seat(blackId), source, game => this.broadcast(game), game => this.finish(game), this.t);
     g.rated = this.ratedGamesToday(whiteId, blackId) < RATED_PER_PAIR_PER_DAY;
+    if (camera) g.requireCamera();
     this.games.set(g.id, g);
     for (const uid of [whiteId, blackId]) {
       this.toUser(uid, { t: 'queue', status: 'idle' });
@@ -262,9 +276,9 @@ export class Hub {
     }
     g.ratingDiff = diff;
     this.store.db.prepare(`INSERT INTO games (id, white_id, black_id, tc, perf, rated, source, moves, result, reason, white_rating, black_rating,
-        white_diff, black_diff, started_at, ended_at, analysis_status, times, white_blurs, black_blurs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        white_diff, black_diff, started_at, ended_at, analysis_status, times, white_blurs, black_blurs, camera) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(g.id, g.white.id, g.black.id, g.tcKey, perf, g.rated ? 1 : 0, g.source, g.moves.join(' '), g.result!, g.reason!, g.white.rating, g.black.rating,
-        diff.w, diff.b, g.startedAt, this.t.now(), aborted ? 'skipped' : 'pending', JSON.stringify(g.times), g.blurs.w, g.blurs.b);
+        diff.w, diff.b, g.startedAt, this.t.now(), aborted ? 'skipped' : 'pending', JSON.stringify(g.times), g.blurs.w, g.blurs.b, g.camera ? 1 : 0);
     setTimeout(() => { this.games.delete(g.id); this.watchers.delete(g.id); }, 60_000).unref();
     if (!aborted) { this.analysisQueue.push(g.id); this.runAnalysis(); }
   }
@@ -375,6 +389,25 @@ export class Hub {
       reasons.push(`Won ${wins.length} of the last ${recent.length} games against the same opponent this week, ${quick.length} of them by an early resignation or timeout: possible win-trading`);
     return reasons.length ? reasons.join('. ') : null;
   }
+  /**
+   * A camera or screen picture from a player in a live camera-checked match. Stored for fair-play review; a picture
+   * that passed the browser's own check (camera not covered, one screen) also keeps the player in the game.
+   */
+  proctorSnap(user: User, gameId: string, kind: SnapKind, ok: boolean, note: string, data: Uint8Array): { status: number; error: string } | null {
+    const g = this.games.get(gameId);
+    if (!g || !g.camera) return { status: 404, error: 'Not a camera-checked game.' };
+    const c = g.colorOf(user.id);
+    if (!c) return { status: 403, error: 'You are not playing in this game.' };
+    if (g.status !== 'started') return { status: 409, error: 'The game is over.' };
+    const now = this.t.now(), key = `${user.id}:${kind}`;
+    if (now - (this.snapAt.get(key) ?? 0) < SNAP_MIN_GAP_MS) return { status: 429, error: 'Too many pictures.' };
+    this.snapAt.set(key, now);
+    this.store.db.prepare('INSERT INTO proctor_snaps (game_id, user_id, kind, at, ply, ok, note, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(g.id, user.id, kind, now, g.moves.length, ok ? 1 : 0, note, data);
+    if (ok) g.snap(c, kind);
+    return null;
+  }
+
   /** Resolves once the analysis queue is empty (used by tests). */
   async analysisIdle() { while (this.analysing || this.analysisQueue.length) await new Promise(r => setTimeout(r, 50)); }
 }

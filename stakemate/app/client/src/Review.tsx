@@ -1,7 +1,27 @@
 import { useEffect, useState } from 'react';
-import { api, type Flag } from './api.ts';
+import { api, type Flag, type CameraGame } from './api.ts';
 
 const pct = (x: number) => Math.round(x * 100) + '%';
+
+function CameraGames() {
+  const [games, setGames] = useState<CameraGame[] | null>(null);
+  useEffect(() => { api<{ games: CameraGame[] }>('/proctor').then(r => setGames(r.games)).catch(() => setGames([])); }, []);
+  if (!games?.length) return null;
+  return (
+    <section className="card" style={{ marginTop: 22 }}>
+      <h2>Camera-checked games</h2>
+      <p className="sub">Spot-check the camera and screen pictures of recent camera games. Pictures are deleted after 30 days unless the game is under review.</p>
+      <ul className="list">
+        {games.map(g => (
+          <li key={g.id}>
+            <span className="who"><b>{g.white_name} vs {g.black_name}</b><span>{g.tc} · {g.result}{g.reason ? ` · ${g.reason}` : ''} · {new Date(g.ended_at).toLocaleString()} · {g.snaps} pictures</span></span>
+            <a className="chip" href={'#/camera/' + g.id} style={{ textDecoration: 'none' }}><b>View</b></a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function ReviewPage() {
   const [flags, setFlags] = useState<Flag[] | null>(null);
@@ -18,6 +38,7 @@ export function ReviewPage() {
   };
   const open = flags?.filter(f => f.review_status === 'open').length ?? 0;
   return (
+    <>
     <section className="card">
       <h2>Fair-play review</h2>
       <p className="sub">Stockfish flags engine-like games and signs of two accounts working together. A flag is a reason to look, not proof: check the game and the player's history before deciding. {flags && `${open} waiting for review.`}</p>
@@ -29,7 +50,7 @@ export function ReviewPage() {
           <li key={f.game_id + f.color} style={{ alignItems: 'flex-start' }}>
             <div className="who" style={{ flex: '1 1 320px' }}>
               <b><a href={'#/u/' + f.username}>{f.username}</a> <span className={'pill' + (f.review_status === 'open' ? ' open' : '')}>{f.review_status}</span></b>
-              <span>{f.white_name} vs {f.black_name} · {f.tc} · {f.result} · played {f.color === 'w' ? 'white' : 'black'} at {f.rating} · <a href={'#/game/' + f.game_id}>open game</a></span>
+              <span>{f.white_name} vs {f.black_name} · {f.tc} · {f.result} · played {f.color === 'w' ? 'white' : 'black'} at {f.rating} · <a href={'#/game/' + f.game_id}>open game</a>{f.camera ? <> · <a href={'#/camera/' + f.game_id}>camera recording</a></> : null}</span>
               <p className="note" style={{ margin: '6px 0' }}>{f.flag_reason}</p>
               {f.moves_analyzed === 0 && !(f.details.evidence?.n) ? <p className="sub" style={{ margin: 0 }}>Too short to judge the moves. Check the accounts' other games.</p> : <div className="stats">
                 {f.details.z !== undefined && <div><span>Evidence, this game</span><b>{f.details.z}</b></div>}
@@ -56,5 +77,7 @@ export function ReviewPage() {
         ))}
       </ul>
     </section>
+    <CameraGames />
+    </>
   );
 }

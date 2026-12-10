@@ -5,7 +5,7 @@ import type { ClientMsg, ServerMsg, GameView, ChallengeView, TimeControl } from 
 export interface Received { game: GameView; at: number } // `at` = our clock when it arrived, so clocks don't depend on clock sync
 interface Live {
   connected: boolean;
-  queue: { tc: TimeControl; band: number; since: number } | null;
+  queue: { tc: TimeControl; camera?: boolean; band: number; since: number } | null;
   games: Record<string, Received>;
   challenges: ChallengeView[];
   activeGameId: string | null;
@@ -38,7 +38,7 @@ export function LiveProvider({ userId, children, onGameStart }: { userId: number
       s.onmessage = e => {
         const m = JSON.parse(e.data) as ServerMsg;
         if (m.t === 'hello') { setActive(m.activeGameId); setChallenges([]); setQueue(null); }
-        else if (m.t === 'queue') setQueue(m.status === 'searching' ? { tc: m.tc, band: m.band, since: Date.now() - m.waitedMs } : null);
+        else if (m.t === 'queue') setQueue(m.status === 'searching' ? { tc: m.tc, camera: m.camera, band: m.band, since: Date.now() - m.waitedMs } : null);
         else if (m.t === 'game') {
           const g = m.game, mine = g.white.id === userId || g.black.id === userId;
           setGames(prev => {

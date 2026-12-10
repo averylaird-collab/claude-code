@@ -57,6 +57,27 @@ export class Store {
     this.db.prepare('DELETE FROM friends WHERE from_id = ? OR to_id = ?').run(userId, userId);
     this.db.prepare("UPDATE feedback SET device = NULL WHERE user_id = ?").run(userId);
     this.db.prepare('DELETE FROM user_networks WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM proctor_snaps WHERE user_id = ?').run(userId);
+    this.db.prepare('UPDATE users SET camera_consent_at = NULL WHERE id = ?').run(userId);
+  }
+  /** Camera-checked matches need a one-time confirmation: 18 or older, and agrees to the recording. */
+  cameraConsent(userId: number) { return !!(this.db.prepare('SELECT camera_consent_at AS t FROM users WHERE id = ?').get(userId) as { t: number | null } | undefined)?.t; }
+  setCameraConsent(userId: number) { this.db.prepare('UPDATE users SET camera_consent_at = ? WHERE id = ?').run(Date.now(), userId); }
+  /**
+   * Delete camera pictures after 30 days, and the oldest ones first once they take more than maxBytes. Pictures of games
+   * waiting for fair-play review are kept until the review is done; those behind a suspension are kept for 180 days.
+   */
+  pruneSnaps(now: number, maxBytes: number) {
+    const day = 864e5;
+    const protectedGames = `SELECT game_id FROM analysis WHERE review_status = 'open'
+      UNION SELECT game_id FROM analysis WHERE review_status = 'banned' AND reviewed_at > ${now - 180 * day}`;
+    this.db.prepare(`DELETE FROM proctor_snaps WHERE at < ? AND game_id NOT IN (${protectedGames})`).run(now - 30 * day);
+    const total = (this.db.prepare('SELECT COALESCE(SUM(length(data)), 0) AS n FROM proctor_snaps').get() as { n: number }).n;
+    if (total <= maxBytes) return;
+    let over = total - maxBytes;
+    const rows = this.db.prepare(`SELECT id, length(data) AS n FROM proctor_snaps WHERE game_id NOT IN (${protectedGames}) ORDER BY at`).all() as { id: number; n: number }[];
+    const del = this.db.prepare('DELETE FROM proctor_snaps WHERE id = ?');
+    for (const r of rows) { if (over <= 0) break; del.run(r.id); over -= r.n; }
   }
   async checkLogin(login: string, password: string): Promise<User | null> {
     const row = this.db.prepare('SELECT * FROM users WHERE username = ? OR email = ?').get(login, login.toLowerCase()) as (User & { pass_hash: string }) | undefined;

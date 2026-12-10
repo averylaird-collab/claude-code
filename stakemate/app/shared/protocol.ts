@@ -14,6 +14,14 @@ export const isTimeControl = (v: unknown): v is TimeControl => typeof v === 'str
 export type GameClock = TimeControl | 'none';
 export const BOT_LEVELS = 10;
 
+/**
+ * Camera-checked matches: both players keep their webcam on and share their whole screen, and the browser sends
+ * a picture of each every few seconds for fair-play review. Free to try now; cash matches of highStakesUsd or more
+ * will require it.
+ */
+export const CAMERA = { snapEveryMs: 10_000, warnAfterMs: 20_000, forfeitAfterMs: 45_000, highStakesUsd: 100 } as const;
+export type SnapKind = 'cam' | 'screen';
+
 export interface RatingView { rating: number; rd: number; games: number; provisional: boolean }
 export interface PlayerView { id: number; name: string; rating: number; provisional: boolean }
 
@@ -23,6 +31,9 @@ export interface GameView {
   perf: Perf;
   rated: boolean;
   source: 'queue' | 'friend' | 'bot';
+  camera?: boolean; // camera-checked match
+  /** Camera-checked matches: a side whose pictures have stopped, and when (server time) they lose unless they resume. */
+  cameraOff?: { w?: number; b?: number };
   bot?: { level: number; color: Color }; // set for games against the computer
   white: PlayerView;
   black: PlayerView;
@@ -41,10 +52,10 @@ export interface GameView {
   firstMoveDeadline?: number; // epoch ms: abort if the side to move hasn't made its first move
 }
 
-export interface ChallengeView { id: string; from: { id: number; name: string }; to: { id: number; name: string }; tc: TimeControl; expiresAt: number }
+export interface ChallengeView { id: string; from: { id: number; name: string }; to: { id: number; name: string }; tc: TimeControl; camera?: boolean; expiresAt: number }
 
 export type ClientMsg =
-  | { t: 'queue'; tc: TimeControl }
+  | { t: 'queue'; tc: TimeControl; camera?: boolean }
   | { t: 'bot'; level: number; tc: GameClock; color: Color | 'random' }
   | { t: 'unqueue' }
   | { t: 'move'; gameId: string; uci: string }
@@ -53,14 +64,14 @@ export type ClientMsg =
   | { t: 'abort'; gameId: string }
   | { t: 'blur'; gameId: string }
   | { t: 'watch'; gameId: string }
-  | { t: 'challenge'; to: number; tc: TimeControl }
+  | { t: 'challenge'; to: number; tc: TimeControl; camera?: boolean }
   | { t: 'challenge-accept'; id: string }
   | { t: 'challenge-decline'; id: string }
   | { t: 'challenge-cancel'; id: string };
 
 export type ServerMsg =
   | { t: 'hello'; userId: number; activeGameId: string | null }
-  | { t: 'queue'; status: 'searching'; tc: TimeControl; band: number; waitedMs: number }
+  | { t: 'queue'; status: 'searching'; tc: TimeControl; camera?: boolean; band: number; waitedMs: number }
   | { t: 'queue'; status: 'idle' }
   | { t: 'game'; game: GameView }
   | { t: 'challenge'; challenge: ChallengeView }

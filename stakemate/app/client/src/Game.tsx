@@ -7,6 +7,7 @@ import { Board } from './Board.tsx';
 import { go } from './nav.ts';
 import { play } from './sound.ts';
 import { useSettings } from './settings.ts';
+import { CameraPanel, stopCamera, useRecorder } from './proctor.tsx';
 
 const fmtClock = (ms: number) => {
   const s = Math.max(0, ms) / 1000;
@@ -15,6 +16,7 @@ const fmtClock = (ms: number) => {
 const REASON: Record<string, string> = {
   checkmate: 'by checkmate', resignation: 'by resignation', time: 'on time', stalemate: 'by stalemate', agreement: 'by agreement',
   'threefold repetition': 'by repetition', 'insufficient material': 'by insufficient material', 'fifty-move rule': 'by the 50-move rule', 'no first move': 'nobody moved in time', abandoned: 'left unfinished', 'aborted by a player': 'a player left before it began',
+  'camera off': 'camera or screen sharing was off too long', 'camera check failed': 'a camera was off before the game began',
 };
 
 interface Shown { white: { id: number; name: string; rating: number; provisional?: boolean }; black: Shown['white']; tc: GameClock; bot?: { level: number; color: Color }; moves: string[]; result?: string; reason?: string; ended: boolean; diff?: { w: number; b: number } }
@@ -75,6 +77,11 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
     return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('blur', left); };
   }, [reportLeave, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Camera-checked matches: send camera and screen pictures while the game is on, and switch both off when it ends.
+  const cameraGame = !!g?.camera && (g.white.id === me.id || g.black.id === me.id);
+  useRecorder(id, cameraGame && g!.status === 'started');
+  useEffect(() => { if (cameraGame && g!.status === 'ended') stopCamera(); }, [cameraGame, g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (missing && !shown) return <section className="card"><h2>Game not found</h2><p className="sub">It may have been aborted before it started.</p><a href="#/play">Back to Play</a></section>;
   if (!shown) return <p className="sub">Loading game…</p>;
 
@@ -122,10 +129,11 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
       </div>
       <section className="card">
         <h2>{shown.ended ? headline : myColor ? (canMove ? 'Your move' : botThinking ? 'Stockfish is thinking' : "Opponent's move") : 'Watching'}</h2>
-        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual (3 rated games a day per opponent)' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
+        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.camera ? 'Camera-checked · ' : ''}${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual (3 rated games a day per opponent)' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
         {playing && !g!.clockRunning && firstMoveLeft > 0 && (
           <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
         )}
+        {g?.camera && g.status === 'started' && <CameraPanel g={g} me={myColor} serverOffset={g.serverNow - rec!.at} />}
         {shown.ended && myColor && shown.result !== 'aborted' && shown.diff && (!g || g.rated) && (
           <div className="result"><span className="pot">{shown.diff[myColor] > 0 ? '+' : ''}{shown.diff[myColor]}</span> rating</div>
         )}
@@ -161,7 +169,7 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
         {shown.ended && (
           <div className="row" style={{ marginTop: 14 }}>
             {myColor && shown.bot && <button type="button" className="primary" onClick={() => live.send({ t: 'bot', level: shown.bot!.level, tc: shown.tc, color: myColor })}>Rematch</button>}
-            {myColor && !shown.bot && shown.tc !== 'none' && <button type="button" className="primary" onClick={() => { live.send({ t: 'queue', tc: shown.tc as Exclude<GameClock, 'none'> }); go('play'); }}>New {shown.tc} game</button>}
+            {myColor && !shown.bot && !g?.camera && shown.tc !== 'none' && <button type="button" className="primary" onClick={() => { live.send({ t: 'queue', tc: shown.tc as Exclude<GameClock, 'none'> }); go('play'); }}>New {shown.tc} game</button>}
             <button type="button" onClick={() => go('play')}>Back to Play</button>
           </div>
         )}

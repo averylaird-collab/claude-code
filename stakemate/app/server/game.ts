@@ -1,7 +1,7 @@
 // One live game. The server is the only authority on moves, clocks and results.
 import { Chess } from 'chess.js';
 import { randomBytes } from 'node:crypto';
-import { TIME_CONTROLS, type GameClock, type Color, type GameView, type PlayerView, type TimeControl } from '../shared/protocol.ts';
+import { TIME_CONTROLS, CAMERA, type SnapKind, type GameClock, type Color, type GameView, type PlayerView, type TimeControl } from '../shared/protocol.ts';
 
 export const FIRST_MOVE_MS = 30_000; // each side must make its first move within 30 s or the game is aborted
 
@@ -36,6 +36,11 @@ export class LiveGame {
   readonly blurs = { w: 0, b: 0 };
   /** Who aborted the game, if a player did (or failed to make their first move). */
   abortedBy?: number;
+  /** Camera-checked match: both players must keep sending camera and screen pictures. */
+  camera = false;
+  /** Camera-checked matches: when each side last sent a good camera picture and screen picture (server time). */
+  readonly seen = { w: { cam: 0, screen: 0 }, b: { cam: 0, screen: 0 } };
+  private cameraWarned = '';
   private timer: unknown = null;
 
   constructor(
@@ -163,6 +168,38 @@ export class LiveGame {
     if (c && this.status === 'started' && this.turn === c && this.moves.length >= 2 && this.blurs[c] < 1000) this.blurs[c]++;
   }
 
+  /** Make this a camera-checked match; the grace period for the first pictures starts now. */
+  requireCamera() {
+    this.camera = true;
+    const now = this.t.now();
+    for (const c of ['w', 'b'] as const) this.seen[c] = { cam: now, screen: now };
+  }
+  /** A good picture arrived from this player (see Hub.proctorSnap). */
+  snap(c: Color, kind: SnapKind) { this.seen[c][kind] = this.t.now(); }
+  /** Milliseconds since this side's camera or screen last sent a good picture, whichever is older. */
+  cameraLapse(c: Color) { return this.t.now() - Math.min(this.seen[c].cam, this.seen[c].screen); }
+  /**
+   * Camera-checked matches, run every second: warn when a side's pictures stop, and after CAMERA.forfeitAfterMs that side
+   * loses (or the game is aborted if it hadn't really started). Like running out of time, but for the camera.
+   */
+  checkCamera() {
+    if (!this.camera || this.status !== 'started') return;
+    for (const c of [this.turn, this.turn === 'w' ? 'b' : 'w'] as const) {
+      if (this.cameraLapse(c) <= CAMERA.forfeitAfterMs) continue;
+      if (this.moves.length < 2) { this.abortedBy = (c === 'w' ? this.white : this.black).id; this.end('aborted', 'camera check failed'); }
+      else this.end(c === 'w' ? '0-1' : '1-0', 'camera off');
+      return;
+    }
+    const warned = (['w', 'b'] as const).filter(c => this.cameraLapse(c) > CAMERA.warnAfterMs).join('');
+    if (warned !== this.cameraWarned) { this.cameraWarned = warned; this.onChange(this); }
+  }
+  private cameraOff() {
+    if (!this.camera || this.status !== 'started') return undefined;
+    const out: { w?: number; b?: number } = {};
+    for (const c of ['w', 'b'] as const) if (this.cameraLapse(c) > CAMERA.warnAfterMs) out[c] = Math.min(this.seen[c].cam, this.seen[c].screen) + CAMERA.forfeitAfterMs;
+    return out.w || out.b ? out : undefined;
+  }
+
   /** End a game nobody has touched in a long time (untimed computer games left open). */
   abandon() { if (this.status === 'started') this.end('aborted', 'abandoned'); }
 
@@ -172,6 +209,7 @@ export class LiveGame {
   view(): GameView {
     return {
       id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.rated, source: this.source, bot: this.bot,
+      camera: this.camera || undefined, cameraOff: this.cameraOff(),
       white: this.white, black: this.black, fen: this.chess.fen(), moves: [...this.moves], sans: [...this.sans],
       clocks: { w: this.remaining('w'), b: this.remaining('b') }, clockRunning: this.clockRunning, turn: this.turn,
       serverNow: this.t.now(), status: this.status, result: this.result, reason: this.reason, drawOffer: this.drawOffer,

@@ -16,6 +16,7 @@ import { GamePage } from './Game.tsx';
 import { FriendsPage } from './Friends.tsx';
 import { ProfilePage } from './Profile.tsx';
 import { ReviewPage } from './Review.tsx';
+import { CameraReview } from './CameraReview.tsx';
 import { FeedbackButton, FeedbackPage } from './Feedback.tsx';
 import { Logo, Gear } from './Icons.tsx';
 import { SettingsPage } from './Settings.tsx';
@@ -63,6 +64,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
           : page === 'friends' ? <FriendsPage me={me} />
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />
           : page === 'review' && me.admin ? <ReviewPage />
+          : page === 'camera' && arg && me.admin ? <CameraReview id={arg} />
           : page === 'feedback' && me.admin ? <FeedbackPage />
           : page === 'settings' ? <SettingsPage me={me} onSignedOut={() => { setMe(null); location.hash = '#/play'; }} />
           : LEGAL[page] ? (() => { const L = LEGAL[page]; return <L />; })()

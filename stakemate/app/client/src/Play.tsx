@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { TIME_CONTROLS, BOT_LEVELS, type TimeControl, type GameClock, type Color } from '../../shared/protocol.ts';
+import { TIME_CONTROLS, BOT_LEVELS, CAMERA, type TimeControl, type GameClock, type Color } from '../../shared/protocol.ts';
+import { cameraSupported, stopCamera, useCameraGate } from './proctor.tsx';
 import { api, type Me, type Profile } from './api.ts';
 import { useLive } from './live.tsx';
 import { Challenges } from './Friends.tsx';
@@ -64,6 +65,8 @@ export function Play({ me }: { me: Me }) {
   const live = useLive();
   const [tc, setTc] = useState<TimeControl>(() => { const v = localStorage.getItem('sm.tc'); return v && v in TIME_CONTROLS ? (v as TimeControl) : '5+0'; });
   const [stats, setStats] = useState<Stats | null>(null);
+  const [camera, setCamera] = useState(() => localStorage.getItem('sm.camera') === '1' && cameraSupported());
+  const cam = useCameraGate();
   const [recent, setRecent] = useState<Profile['games']>([]);
   const [, tick] = useState(0);
 
@@ -111,11 +114,19 @@ export function Play({ me }: { me: Me }) {
             })}
           </div>
           <div className="go">
-            <button className="primary" type="button" disabled={!live.connected || !!blocked} onClick={() => live.send({ t: 'queue', tc })}>
-              Play {tc} <Arrow />
+            <button className="primary" type="button" disabled={!live.connected || !!blocked}
+              onClick={() => (camera ? cam.gate(() => live.send({ t: 'queue', tc, camera: true })) : live.send({ t: 'queue', tc }))}>
+              Play {tc}{camera ? ' on camera' : ''} <Arrow />
             </button>
-            <p>{blocked ?? <>Matched within ±50 of your {perf} rating of <b>{r.rating}</b>, widening slowly if needed.</>}</p>
+            <p>{blocked ?? <>Matched within ±50 of your {perf} rating of <b>{r.rating}</b>{camera ? ', with another player on camera' : ''}, widening slowly if needed.</>}</p>
           </div>
+          <label className="toggle camtoggle">
+            <span><b><Shield className="ic" /> Camera-checked match</b><small>{cameraSupported()
+              ? `Webcam on and whole screen shared, recorded for fair-play review. Cash matches of $${CAMERA.highStakesUsd}+ will work this way: try it free now. Computer only, 18+.`
+              : 'Needs a computer with a webcam: phones and tablets can\'t share their screen.'}</small></span>
+            <button type="button" role="switch" aria-checked={camera} aria-label="Camera-checked match" disabled={!cameraSupported()}
+              onClick={() => { setCamera(!camera); localStorage.setItem('sm.camera', camera ? '0' : '1'); }}><i /></button>
+          </label>
         </section>
         <ComputerCard disabled={blocked} />
         </div>
@@ -162,14 +173,15 @@ export function Play({ me }: { me: Me }) {
         <div><Shield /><b>Fair-play checked</b><p>Stockfish reviews every game, and a person looks at anything that plays like an engine.</p></div>
       </div>
 
+      {cam.dialog}
       {q && (
         <div className="scrim">
           <div className="dlg" role="dialog" aria-label="Finding an opponent" style={{ textAlign: 'center' }}>
             <div className="rings"><Pawn /></div>
             <h3>Finding an opponent</h3>
-            <p className="sub" style={{ margin: '4px 0 0' }}>{q.tc} · within ±{q.band} of your rating</p>
+            <p className="sub" style={{ margin: '4px 0 0' }}>{q.tc}{q.camera ? ' · camera-checked' : ''} · within ±{q.band} of your rating</p>
             <p className="timer">{fmtWait(Date.now() - q.since)}</p>
-            <div className="row"><button type="button" onClick={() => live.send({ t: 'unqueue' })}>Cancel</button></div>
+            <div className="row"><button type="button" onClick={() => { live.send({ t: 'unqueue' }); if (q.camera) stopCamera(); }}>Cancel</button></div>
           </div>
         </div>
       )}

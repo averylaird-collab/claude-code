@@ -15,7 +15,10 @@ export interface Flag {
   rating: number; expectedAcpl: number; history: { games: number; acpl: number; top1: number; flags: number };
   details: { evidence?: { n: number }; z?: number; zTop1?: number; zLoss?: number; expTop1?: number | null; timing?: { moves: number; avgSecs: number; evenness: number } | null; pageLeaves?: number };
   recent: { games: number; z: number };
+  camera?: number;
 }
+export interface Snap { id: number; color: 'w' | 'b'; kind: 'cam' | 'screen'; at: number; ply: number; ok: number; note: string }
+export interface CameraGame { id: string; tc: string; result: string; reason: string; ended_at: number; white_name: string; black_name: string; snaps: number }
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 

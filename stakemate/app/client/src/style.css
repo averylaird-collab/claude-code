@@ -313,3 +313,37 @@ button.danger-fill{background:var(--negBg);border-color:var(--negBg);color:#fff}
 main+.site-footer{margin-top:-64px}
 .toggle-end{display:inline-flex;align-items:center;gap:12px;flex:none}
 .toggle-end .linkbtn{min-height:0;padding:4px 2px}
+
+/* camera-checked matches */
+.camtoggle{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.camtoggle b{display:flex;align-items:center;gap:8px}.camtoggle .ic{width:18px;height:18px;color:var(--gold)}
+.camtoggle button[role=switch]:disabled{opacity:.4;cursor:not-allowed}
+.camdlg{width:min(520px,100%)}
+.camsteps{list-style:none;padding:0;margin:18px 0 8px;display:grid;gap:14px}
+.camstep{display:flex;gap:12px;align-items:flex-start}
+.camstep .num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--sans);border:1px solid var(--line2);color:var(--soft)}
+.camstep.done .num{background:var(--pos);border-color:var(--pos);color:#fff}
+.camstep > div{display:grid;gap:8px;flex:1;min-width:0}
+.camstep small{color:var(--soft);font-size:13px}.camstep button{justify-self:start}
+.campreview{width:100%;max-width:220px;aspect-ratio:4/3;border-radius:12px;background:#000;object-fit:cover;transform:scaleX(-1)}
+.campreview.off{display:grid;place-items:center;color:#bbb;font-size:13px;transform:none}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin-top:10px;cursor:pointer}
+.agree input{width:18px;height:18px;min-height:0;margin-top:2px;flex:none;accent-color:var(--gold)}
+.campanel{margin:14px 0 4px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--raise)}
+.campanel.bad{border-color:var(--neg)}
+.camrow{display:flex;gap:14px;align-items:center}
+.camrow .campreview{width:112px;flex:none}
+.camrow b{display:flex;align-items:center;gap:8px;font-size:14px}.camrow small{display:block;color:var(--soft);font-size:12.5px;margin-top:3px}
+.rec{width:9px;height:9px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.18);animation:recpulse 1.6s ease-in-out infinite}
+@keyframes recpulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.rec{animation:none}}
+.camwarn{margin:12px 0 0;padding:12px;border-radius:12px;background:light-dark(rgba(179,38,30,.08),rgba(255,138,128,.12));color:var(--ink);font-size:14px}
+.camwarn .row{margin-top:10px}
+.camshots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;margin:16px 0 8px}
+.camshots figure{margin:0}.camshots img{width:100%;border-radius:12px;border:1px solid var(--line);background:#000;display:block}
+.camshots figcaption{font-size:12px;color:var(--soft);margin-top:6px}
+.camshots .campreview{max-width:none;transform:none}
+@media(max-width:700px){.camshots{grid-template-columns:1fr}}
+.camwhen{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px}
+.camreview input[type=range]{min-height:0;padding:0;border:0;background:none;accent-color:var(--gold)}
+.camreview .seg{margin-top:8px}

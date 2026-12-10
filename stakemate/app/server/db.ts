@@ -80,6 +80,20 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
     );
     CREATE INDEX IF NOT EXISTS user_networks_net ON user_networks(net);
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    -- Camera-checked matches: webcam and screen pictures taken during the game, for fair-play review only.
+    CREATE TABLE IF NOT EXISTS proctor_snaps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,         -- 'cam' or 'screen'
+      at INTEGER NOT NULL,        -- server time
+      ply INTEGER NOT NULL,       -- moves played so far
+      ok INTEGER NOT NULL,        -- the browser's own check passed (camera not covered, no second screen)
+      note TEXT NOT NULL DEFAULT '',
+      data BLOB NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS proctor_game ON proctor_snaps(game_id, at);
+    CREATE INDEX IF NOT EXISTS proctor_at ON proctor_snaps(at);
   `);
   // Columns added after launch (SQLite has no ADD COLUMN IF NOT EXISTS).
   const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name));
@@ -94,5 +108,8 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
   addCols('games', { times: "TEXT NOT NULL DEFAULT '[]'", white_blurs: 'INTEGER NOT NULL DEFAULT 0', black_blurs: 'INTEGER NOT NULL DEFAULT 0', refunded: 'INTEGER NOT NULL DEFAULT 0' });
   // Extra fair-play measurements, as JSON, shown to reviewers.
   addCols('analysis', { details: "TEXT NOT NULL DEFAULT '{}'" });
+  addCols('games', { camera: 'INTEGER NOT NULL DEFAULT 0' });
+  // When the player confirmed they are 18+ and agreed to camera recording.
+  addCols('users', { camera_consent_at: 'INTEGER' });
   return db;
 }
