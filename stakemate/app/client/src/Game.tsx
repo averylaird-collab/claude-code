@@ -19,11 +19,14 @@ const REASON: Record<string, string> = {
   'camera off': 'camera or screen sharing was off too long', 'camera check failed': 'a camera was off before the game began',
 };
 
-interface Shown { white: { id: number; name: string; rating: number; provisional?: boolean }; black: Shown['white']; tc: GameClock; bot?: { level: number; color: Color }; moves: string[]; result?: string; reason?: string; ended: boolean; diff?: { w: number; b: number } }
+interface Shown { review?: 'open' | 'refunded'; white: { id: number; name: string; rating: number; provisional?: boolean }; black: Shown['white']; tc: GameClock; bot?: { level: number; color: Color }; moves: string[]; result?: string; reason?: string; ended: boolean; diff?: { w: number; b: number } }
+
+const shownBot = (g?: GameView) => !!g?.bot;
 
 function fromRow(g: GameRow): Shown {
   return { white: { id: g.white_id, name: g.white_name, rating: g.white_rating }, black: { id: g.black_id, name: g.black_name, rating: g.black_rating },
-    tc: g.tc, moves: g.moves ? g.moves.split(' ') : [], result: g.result, reason: g.reason, ended: true, diff: { w: g.white_diff, b: g.black_diff } };
+    tc: g.tc, moves: g.moves ? g.moves.split(' ') : [], result: g.result, reason: g.reason, ended: true, diff: { w: g.white_diff, b: g.black_diff },
+    review: g.under_review ? 'open' : g.refunded ? 'refunded' : undefined };
 }
 
 export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void }) {
@@ -44,6 +47,15 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
 
   const g = rec?.game;
   const ended = g ? g.status === 'ended' : !!stored;
+  // A finished game may go to fair-play review: check the saved copy when the game ends, and again a little later.
+  const [review, setReview] = useState<Shown['review']>();
+  useEffect(() => {
+    if (!ended || shownBot(g)) return;
+    let n = 0;
+    const check = () => api<{ live: boolean; game: GameRow }>('/games/' + id).then(r => { if (!r.live) setReview(r.game.under_review ? 'open' : r.game.refunded ? 'refunded' : undefined); }).catch(() => {});
+    check(); const t = setInterval(() => (++n > 6 ? clearInterval(t) : check()), 10_000);
+    return () => clearInterval(t);
+  }, [ended, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useSettings();
 
   // Sounds: a chime when a live game starts or ends, a tap or knock for each new move.
@@ -59,7 +71,7 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
   useEffect(() => { if (ended && g) onEnd(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!g || g.status !== 'started') return; const t = setInterval(() => tick(n => n + 1), 100); return () => clearInterval(t); }, [g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown: Shown | null = g ? { white: g.white, black: g.black, tc: g.tc, bot: g.bot, moves: g.moves, result: g.result, reason: g.reason, ended, diff: g.ratingDiff } : stored;
+  const shown: Shown | null = g ? { review, white: g.white, black: g.black, tc: g.tc, bot: g.bot, moves: g.moves, result: g.result, reason: g.reason, ended, diff: g.ratingDiff } : stored;
   const fens = useMemo(() => {
     const c = new Chess(), out = [c.fen()], sans: string[] = [];
     for (const m of shown?.moves ?? []) { try { sans.push(c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }).san); out.push(c.fen()); } catch { break; } }
@@ -134,6 +146,8 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
           <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
         )}
         {g?.camera && g.status === 'started' && <CameraPanel g={g} me={myColor} serverOffset={g.serverNow - rec!.at} />}
+        {shown.review === 'open' && <p className="review-note"><b>Under fair-play review.</b> A reviewer is checking this game. Ratings stand unless cheating is confirmed; if it is, the other player gets back the points they lost.</p>}
+        {shown.review === 'refunded' && <p className="review-note"><b>Fair-play decision.</b> A player in this game was suspended, and rating points lost to them were given back.</p>}
         {shown.ended && myColor && shown.result !== 'aborted' && shown.diff && (!g || g.rated) && (
           <div className="result"><span className="pot">{shown.diff[myColor] > 0 ? '+' : ''}{shown.diff[myColor]}</span> rating</div>
         )}

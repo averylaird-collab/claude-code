@@ -1,7 +1,77 @@
 import { useEffect, useState } from 'react';
-import { api, type Flag, type CameraGame } from './api.ts';
+import { api, type Flag, type CameraGame, type Appeal, type AccountAlert } from './api.ts';
 
 const pct = (x: number) => Math.round(x * 100) + '%';
+
+const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function Appeals() {
+  const [list, setList] = useState<Appeal[] | null>(null);
+  const [err, setErr] = useState('');
+  const load = () => api<{ appeals: Appeal[] }>('/appeals').then(r => setList(r.appeals)).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  const decide = async (a: Appeal, action: 'overturn' | 'uphold') => {
+    if (action === 'overturn' && !confirm(`Restore ${a.username}'s account?`)) return;
+    const note = prompt(action === 'overturn' ? 'Note to the player (optional):' : 'Why the suspension stays (shown to the player):') ?? null;
+    if (note === null) return;
+    try { await api(`/appeals/${a.id}`, { action, note }); load(); } catch (x) { setErr((x as Error).message); }
+  };
+  if (!list?.length && !err) return null;
+  const open = list?.filter(a => a.status === 'open').length ?? 0;
+  return (
+    <section className="card" style={{ marginBottom: 22 }}>
+      <h2>Appeals</h2>
+      <p className="sub">Suspended players can appeal once, within 30 days. Read their message with the evidence, then restore the account or keep the suspension. {open} waiting.</p>
+      {err && <p className="err">{err}</p>}
+      <ul className="list">
+        {list?.map(a => (
+          <li key={a.id} style={{ alignItems: 'flex-start' }}>
+            <div className="who" style={{ flex: '1 1 320px' }}>
+              <b><a href={'#/u/' + a.username}>{a.username}</a> <span className={'pill' + (a.status === 'open' ? ' open' : '')}>{a.status}</span></b>
+              <span>Appealed {when(a.created_at)} · suspended by {a.banned_by_name ?? 'a reviewer'}{a.ban_game ? <> · <a href={'#/game/' + a.ban_game}>the game</a></> : null}</span>
+              <p className="note" style={{ margin: '6px 0' }}>{a.ban_reason}</p>
+              <blockquote className="appeal-msg">{a.message}</blockquote>
+              {a.flags.length > 0 && <span>Flagged games: {a.flags.map((f, i) => <span key={f.game_id}>{i ? ', ' : ''}<a href={'#/game/' + f.game_id}>{f.tc} {new Date(f.ended_at).toLocaleDateString()}</a></span>)}</span>}
+              {a.status !== 'open' && <span>Decided by {a.decided_by_name} {a.decided_at ? when(a.decided_at) : ''}{a.note ? `: ${a.note}` : ''}</span>}
+            </div>
+            {a.status === 'open' && (
+              <span className="row" style={{ flex: '0 1 240px' }}>
+                <button type="button" onClick={() => decide(a, 'uphold')}>Keep suspension</button>
+                <button type="button" className="primary" onClick={() => decide(a, 'overturn')}>Restore account</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Alerts() {
+  const [list, setList] = useState<AccountAlert[] | null>(null);
+  const load = () => api<{ alerts: AccountAlert[] }>('/alerts').then(r => setList(r.alerts)).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const act = async (a: AccountAlert, action: 'suspend' | 'dismiss') => {
+    if (action === 'suspend' && !confirm(`Suspend ${a.username} as a second account of ${a.other_name}? They can appeal.`)) return;
+    await api(`/alerts/${a.id}`, { action }).catch(() => {}); load();
+  };
+  if (!list?.length) return null;
+  return (
+    <section className="card" style={{ marginBottom: 22 }}>
+      <h2>Possible second accounts</h2>
+      <p className="sub">These accounts used the same internet connection as a suspended player. Families and housemates share Wi-Fi, so look at their games and dates before deciding.</p>
+      <ul className="list">
+        {list.map(a => (
+          <li key={a.id}>
+            <span className="who"><b><a href={'#/u/' + a.username}>{a.username}</a></b><span>Joined {when(a.joined)} · same connection as suspended <a href={'#/u/' + a.other_name}>{a.other_name}</a>{a.other_reason ? ` (${a.other_reason})` : ''}</span></span>
+            <button type="button" onClick={() => act(a, 'dismiss')}>Not the same person</button>
+            <button type="button" className="primary" onClick={() => act(a, 'suspend')}>Suspend</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function CameraGames() {
   const [games, setGames] = useState<CameraGame[] | null>(null);
@@ -29,9 +99,15 @@ export function ReviewPage() {
   const load = () => api<{ flags: Flag[] }>('/review').then(r => setFlags(r.flags)).catch(e => setErr(e.message));
   useEffect(() => { load(); }, []);
   const decide = async (f: Flag, action: 'clear' | 'ban') => {
-    if (action === 'ban' && !confirm(`Suspend ${f.username}? They won't be able to play.`)) return;
+    let note = '';
+    if (action === 'ban') {
+      if (!confirm(`Suspend ${f.username}? They won't be able to play, and they can appeal within 30 days.`)) return;
+      const n = prompt('Anything to add to the reason the player sees? (optional)');
+      if (n === null) return;
+      note = n;
+    }
     try {
-      const r = await api<{ refunded: number }>(`/review/${f.game_id}/${f.color}`, { action });
+      const r = await api<{ refunded: number }>(`/review/${f.game_id}/${f.color}`, { action, note });
       if (action === 'ban') alert(`${f.username} is suspended. ${r.refunded ? `${r.refunded} opponent${r.refunded === 1 ? '' : 's'} got back the rating points they lost to them.` : 'No opponents needed rating points back.'}`);
       load();
     } catch (x) { setErr((x as Error).message); }
@@ -39,6 +115,8 @@ export function ReviewPage() {
   const open = flags?.filter(f => f.review_status === 'open').length ?? 0;
   return (
     <>
+    <Appeals />
+    <Alerts />
     <section className="card">
       <h2>Fair-play review</h2>
       <p className="sub">Stockfish flags engine-like games and signs of two accounts working together. A flag is a reason to look, not proof: check the game and the player's history before deciding. {flags && `${open} waiting for review.`}</p>

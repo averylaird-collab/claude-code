@@ -30,7 +30,7 @@ export function ProfilePage({ name, me }: { name: string; me: Me }) {
                   <tr key={g.id}>
                     <td><a href={'#/u/' + (white ? g.black_name : g.white_name)} style={{ color: 'inherit' }}>{white ? g.black_name : g.white_name}</a> <span className="pill">{white ? 'as white' : 'as black'}</span></td>
                     <td>{g.tc}</td>
-                    <td><a href={'#/game/' + g.id} className={o.cls}>{o.text}</a></td>
+                    <td><a href={'#/game/' + g.id} className={o.cls}>{o.text}</a>{g.under_review ? <span className="pill open" style={{ marginLeft: 6 }}>under review</span> : null}</td>
                     <td className={'num ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '')}>{diff > 0 ? '+' : ''}{diff || '±0'}</td>
                     <td className="num">{date(g.ended_at)}</td>
                   </tr>

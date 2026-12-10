@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { openDb, type DB } from './db.ts';
-import { Store, USERNAME_RE, EMAIL_RE, type User } from './store.ts';
+import { Store, USERNAME_RE, EMAIL_RE, APPEAL_DAYS, type User } from './store.ts';
 import { Hub } from './hub.ts';
 import { expectedAcpl } from './analysis.ts';
 import { scores } from './fairplay.ts';
@@ -46,7 +46,7 @@ export function createApp(dbFile?: string): App {
   };
   const me = (req: Request) => (req as Request & { user: User }).user;
   const setSession = (res: Response, userId: number) => (store.noteNetwork(userId, res.req.ip), res.cookie(COOKIE, store.createSession(userId), { httpOnly: true, sameSite: 'lax', secure: prod(), maxAge: 30 * 864e5, path: '/' }));
-  const profile = (u: User) => ({ id: u.id, username: u.username, banned: !!u.banned, admin: isAdmin(u),
+  const profile = (u: User) => ({ id: u.id, username: u.username, banned: !!u.banned, admin: isAdmin(u), suspension: store.suspension(u.id),
     ratings: { blitz: store.ratingView(u.id, 'blitz'), rapid: store.ratingView(u.id, 'rapid') } });
 
   // ----- accounts -----
@@ -91,15 +91,17 @@ export function createApp(dbFile?: string): App {
   app.get('/api/users/:name', auth, (req, res) => {
     const u = store.userByName(String(req.params.name));
     if (!u) return void res.status(404).json({ error: 'No player with that name.' });
-    res.json({ ...profile(u), admin: undefined, deleted: !!u.deleted_at, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
+    res.json({ ...profile(u), admin: undefined, suspension: undefined, deleted: !!u.deleted_at, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
   });
   app.get('/api/games/:id', auth, (req, res) => {
     const live = hub.games.get(String(req.params.id));
-    if (live) return void res.json({ live: true, game: live.view() });
+    // A finished game stays in memory for a minute; once it's saved, answer with the saved copy (it has the review status).
+    if (live && (live.status === 'started' || live.source === 'bot')) return void res.json({ live: true, game: live.view() });
     const g = db.prepare(`SELECT g.*, w.username AS white_name, b.username AS black_name FROM games g
       JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id WHERE g.id = ?`).get(String(req.params.id));
-    if (!g) return void res.status(404).json({ error: 'Game not found.' });
-    res.json({ live: false, game: g });
+    if (!g) return live ? void res.json({ live: true, game: live.view() }) : void res.status(404).json({ error: 'Game not found.' });
+    const underReview = !!db.prepare("SELECT 1 FROM analysis WHERE game_id = ? AND review_status = 'open'").get(String(req.params.id));
+    res.json({ live: false, game: { ...g, under_review: underReview ? 1 : 0 } });
   });
 
   // ----- friends -----
@@ -157,14 +159,74 @@ export function createApp(dbFile?: string): App {
   });
   app.post('/api/review/:gameId/:color', auth, admin, (req, res) => {
     const { action } = req.body ?? {};
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : '';
     if (!['clear', 'ban'].includes(action)) return void res.status(400).json({ error: 'Choose clear or ban.' });
-    const row = db.prepare('SELECT user_id FROM analysis WHERE game_id = ? AND color = ? AND flagged = 1').get(String(req.params.gameId), String(req.params.color)) as { user_id: number } | undefined;
+    const row = db.prepare('SELECT user_id, flag_reason FROM analysis WHERE game_id = ? AND color = ? AND flagged = 1').get(String(req.params.gameId), String(req.params.color)) as { user_id: number; flag_reason: string } | undefined;
     if (!row) return void res.status(404).json({ error: 'Flag not found.' });
     db.prepare('UPDATE analysis SET review_status = ?, reviewed_by = ?, reviewed_at = ? WHERE game_id = ? AND color = ?')
       .run(action === 'ban' ? 'banned' : 'cleared', me(req).id, Date.now(), String(req.params.gameId), String(req.params.color));
     let refunded = 0;
-    if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); refunded = store.refundVictims(row.user_id); }
+    if (action === 'ban') {
+      const team = /internet connection|win-trading/.test(row.flag_reason);
+      const reason = (team ? 'Fair-play violation: working with another account to win games or rating.' : 'Fair-play violation: help from a chess engine or another person during your games.') + (note ? ` ${note}` : '');
+      store.suspend(row.user_id, reason, me(req).id, String(req.params.gameId));
+      hub.queue.leave(row.user_id); refunded = store.refundVictims(row.user_id);
+    }
     res.json({ ok: true, refunded });
+  });
+
+  // ----- suspensions and appeals -----
+  app.post('/api/appeal', auth, limiter(5, 60 * 60_000), (req, res) => {
+    const s = store.suspension(me(req).id);
+    if (!s) return void res.status(400).json({ error: 'Your account is not suspended.' });
+    if (s.appeal) return void res.status(409).json({ error: 'You have already appealed this suspension.' });
+    if (Date.now() > s.appealUntil) return void res.status(400).json({ error: `Appeals must be sent within ${APPEAL_DAYS} days of the suspension.` });
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (message.length < 20 || message.length > 2000) return void res.status(400).json({ error: 'Explain what happened in 20 to 2,000 characters.' });
+    db.prepare('INSERT INTO appeals (user_id, banned_at, message, created_at) VALUES (?, ?, ?, ?)').run(me(req).id, s.at, message, Date.now());
+    res.json({ ok: true });
+  });
+  app.get('/api/appeals', auth, admin, (_req, res) => {
+    const rows = db.prepare(`SELECT a.*, u.username, u.ban_reason, u.ban_game, u.banned_by, r.username AS banned_by_name, d.username AS decided_by_name
+      FROM appeals a JOIN users u ON u.id = a.user_id LEFT JOIN users r ON r.id = u.banned_by LEFT JOIN users d ON d.id = a.decided_by
+      ORDER BY (a.status = 'open') DESC, a.created_at DESC LIMIT 100`).all() as ({ user_id: number } & Record<string, unknown>)[];
+    const flags = db.prepare(`SELECT a.game_id, a.flag_reason, a.review_status, g.tc, g.ended_at FROM analysis a JOIN games g ON g.id = a.game_id
+      WHERE a.user_id = ? AND a.flagged = 1 ORDER BY g.ended_at DESC LIMIT 10`);
+    res.json({ appeals: rows.map(r => ({ ...r, flags: flags.all(r.user_id) })) });
+  });
+  app.post('/api/appeals/:id', auth, admin, (req, res) => {
+    const { action } = req.body ?? {};
+    if (!['overturn', 'uphold'].includes(action)) return void res.status(400).json({ error: 'Choose overturn or uphold.' });
+    const a = db.prepare(`SELECT a.*, u.banned_by FROM appeals a JOIN users u ON u.id = a.user_id WHERE a.id = ?`).get(Number(req.params.id)) as
+      { id: number; user_id: number; status: string; banned_by: number | null } | undefined;
+    if (!a) return void res.status(404).json({ error: 'Appeal not found.' });
+    if (a.status !== 'open') return void res.status(409).json({ error: 'This appeal has already been decided.' });
+    // A fresh pair of eyes: whoever suspended the player doesn't decide the appeal, unless they are the only reviewer.
+    if (a.banned_by === me(req).id && admins().length > 1) return void res.status(403).json({ error: 'A different reviewer must decide this appeal.' });
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 1000) : '';
+    db.prepare('UPDATE appeals SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE id = ?')
+      .run(action === 'overturn' ? 'overturned' : 'upheld', me(req).id, Date.now(), note || null, a.id);
+    if (action === 'overturn') store.restore(a.user_id);
+    res.json({ ok: true });
+  });
+  // Accounts that may belong to a suspended player (same internet connection).
+  app.get('/api/alerts', auth, admin, (_req, res) => {
+    res.json({ alerts: db.prepare(`SELECT al.*, u.username, u.banned, u.created_at AS joined, o.username AS other_name, o.ban_reason AS other_reason
+      FROM account_alerts al JOIN users u ON u.id = al.user_id JOIN users o ON o.id = al.other_id
+      WHERE al.status = 'open' AND u.deleted_at IS NULL ORDER BY al.created_at DESC LIMIT 100`).all() });
+  });
+  app.post('/api/alerts/:id', auth, admin, (req, res) => {
+    const { action } = req.body ?? {};
+    if (!['suspend', 'dismiss'].includes(action)) return void res.status(400).json({ error: 'Choose suspend or dismiss.' });
+    const al = db.prepare('SELECT al.*, o.username AS other_name FROM account_alerts al JOIN users o ON o.id = al.other_id WHERE al.id = ?').get(Number(req.params.id)) as
+      { id: number; user_id: number; other_name: string } | undefined;
+    if (!al) return void res.status(404).json({ error: 'Alert not found.' });
+    db.prepare('UPDATE account_alerts SET status = ? WHERE id = ?').run(action === 'suspend' ? 'suspended' : 'dismissed', al.id);
+    if (action === 'suspend') {
+      store.suspend(al.user_id, 'One account per person: this looks like a second account of a suspended player. If it isn\'t, appeal and tell us who you are.', me(req).id);
+      hub.queue.leave(al.user_id);
+    }
+    res.json({ ok: true });
   });
 
   // ----- camera-checked matches -----

@@ -36,7 +36,7 @@ export function Terms() {
       <h2>2. Who can use Stakemate</h2>
       <ul>
         <li>You must be at least 13 years old. If you are under 18, you should have a parent's or guardian's permission.</li>
-        <li>One account per person. Don't create extra accounts, share your account or let someone else play on it.</li>
+        <li>One account per person. Don't create extra accounts, share your account or let someone else play on it. If your account is suspended, don't open a new one: appeal instead. New accounts linked to a suspended player are closed too.</li>
         <li>Give a real email address and keep your password private. You are responsible for what happens on your account.</li>
         <li>Camera-checked matches are for players 18 or older only.</li>
       </ul>
@@ -62,7 +62,7 @@ export function Terms() {
       <p>Stakemate is still being built. Features may change or disappear, things may break, and the site may go offline. During the beta we may need to reset ratings or delete accounts and game history. Please don't rely on Stakemate to keep anything important.</p>
 
       <h2>7. Ending your account</h2>
-      <p>You can delete your account at any time in Settings. We may warn, suspend or close accounts that break these terms or the Fair Play rules, or that put other players or Stakemate at risk.</p>
+      <p>You can delete your account at any time in Settings. We may warn, suspend or close accounts that break these terms or the Fair Play rules, or that put other players or Stakemate at risk. If we suspend your account, we tell you why when you log in, and you can appeal once within 30 days, as the <a href="#/fair-play">Fair Play rules</a> explain.</p>
 
       <h2>8. No guarantees</h2>
       <p>Stakemate is provided "as is" and "as available." To the extent the law allows, we make no promises about it, including that it will be available, error-free or fit for a particular purpose.</p>
@@ -100,7 +100,8 @@ export function Privacy() {
         <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive.</li>
         <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
         <li><b>Camera-checked matches (only if you choose one):</b> during the game, your browser sends us a small picture from your webcam and a picture of your whole screen every 10 seconds, plus a screen picture when you leave the game page. Pictures show whatever your camera and screen show, so keep private things off your screen. We also record whether your camera looked covered and whether a second monitor was connected. We don't record sound, and we don't use face recognition or create face scans or other biometric data.</li>
-        <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. Codes older than 30 days are deleted.</li>
+        <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. We also use it to spot a suspended player opening a new account. Codes older than 30 days are deleted.</li>
+        <li><b>Suspensions and appeals:</b> if your account is suspended, we keep the reason, the date and the reviewer's decision, and anything you write in an appeal.</li>
         <li><b>Feedback:</b> anything you send with the Feedback button, plus the page you were on and your browser and screen size, to help us fix problems.</li>
         <li><b>Technical data:</b> your IP address is used briefly to limit repeated login and sign-up attempts; we keep the address itself in memory only, not in our database. Our hosting provider may keep server logs that include IP addresses for a limited time.</li>
         <li><b>One cookie:</b> a login cookie that keeps you signed in. It is needed for the site to work. We don't use advertising or tracking cookies.</li>
@@ -190,10 +191,15 @@ export function FairPlay() {
       </ul>
 
       <h2>What happens if you break the rules</h2>
-      <p>Depending on what happened, we may warn you, reset your rating, suspend your account or close it for good. Suspended players can't play games.</p>
+      <p>Depending on what happened, we may warn you, reset your rating, suspend your account or close it for good. Suspended players can't play games, but can still log in to see why and to appeal. Rating points that opponents lost to a suspended cheater in the last 30 days are given back to them.</p>
+      <p>While a reviewer looks at a game, both players see that it is under review. Ratings stand until a decision is made.</p>
 
-      <h2>Reporting and appeals</h2>
-      <p>To report a player you think is cheating, or to appeal a decision about your account, {contact}.</p>
+      <h2>Appeals</h2>
+      <p>If your account is suspended, you can appeal once, within 30 days, from the notice you see when you log in. Tell us what happened. A different reviewer from the one who suspended you reads every appeal, with the same evidence, usually within 7 days. If they overturn the suspension, your account is restored straight away; if they keep it, that decision is final.</p>
+      <p>Opening a new account while suspended isn't allowed. A new account that uses the same internet connection as a suspended player is sent to a reviewer (never banned automatically, since families share Wi-Fi), and closed if it belongs to the same person.</p>
+
+      <h2>Reporting</h2>
+      <p>To report a player you think is cheating, {contact}.</p>
     </Doc>
   );
 }

@@ -94,6 +94,27 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
     );
     CREATE INDEX IF NOT EXISTS proctor_game ON proctor_snaps(game_id, at);
     CREATE INDEX IF NOT EXISTS proctor_at ON proctor_snaps(at);
+    -- A suspended player's one appeal per suspension, decided by a reviewer.
+    CREATE TABLE IF NOT EXISTS appeals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      banned_at INTEGER NOT NULL,      -- which suspension it is about
+      message TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open', -- open, upheld, overturned
+      decided_by INTEGER, decided_at INTEGER, note TEXT,
+      UNIQUE (user_id, banned_at)
+    );
+    -- Signs for a reviewer that are about an account rather than a game, e.g. a new account on a suspended player's connection.
+    CREATE TABLE IF NOT EXISTS account_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open', -- open, dismissed, suspended
+      UNIQUE (user_id, other_id, kind)
+    );
   `);
   // Columns added after launch (SQLite has no ADD COLUMN IF NOT EXISTS).
   const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name));
@@ -111,5 +132,7 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
   addCols('games', { camera: 'INTEGER NOT NULL DEFAULT 0' });
   // When the player confirmed they are 18+ and agreed to camera recording.
   addCols('users', { camera_consent_at: 'INTEGER' });
+  // The current suspension: when, why (shown to the player), who decided, and the game it was about.
+  addCols('users', { banned_at: 'INTEGER', ban_reason: 'TEXT', banned_by: 'INTEGER', ban_game: 'TEXT' });
   return db;
 }

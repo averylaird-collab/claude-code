@@ -5,6 +5,7 @@ import { api, type Me, type Profile } from './api.ts';
 import { useLive } from './live.tsx';
 import { Challenges } from './Friends.tsx';
 import { InstallCard } from './Install.tsx';
+import { SuspensionCard } from './Suspension.tsx';
 import { Arrow, Bolt, Check, Hourglass, Pawn, Scale, Shield, Timer, Trend } from './Icons.tsx';
 
 const TC_INFO: Record<TimeControl, { name: string; detail: string; Icon: typeof Bolt }> = {
@@ -61,7 +62,7 @@ function ComputerCard({ disabled }: { disabled: string | null }) {
   );
 }
 
-export function Play({ me }: { me: Me }) {
+export function Play({ me, onMe }: { me: Me; onMe(): void }) {
   const live = useLive();
   const [tc, setTc] = useState<TimeControl>(() => { const v = localStorage.getItem('sm.tc'); return v && v in TIME_CONTROLS ? (v as TimeControl) : '5+0'; });
   const [stats, setStats] = useState<Stats | null>(null);
@@ -85,7 +86,7 @@ export function Play({ me }: { me: Me }) {
     <>
       <header className="hero">
         <p className="eyebrow">{greeting()}</p>
-        <h1>Ready for a game, <em>{me.username}</em>?</h1>
+        <h1>{me.suspension ? <>Hello, <em>{me.username}</em></> : <>Ready for a game, <em>{me.username}</em>?</>}</h1>
         {stats && (
           <div className="live-stats" aria-label="Right now on Stakemate">
             <span><i />{stats.online} online</span>
@@ -95,6 +96,7 @@ export function Play({ me }: { me: Me }) {
         )}
       </header>
 
+      {me.suspension && <div style={{ marginBottom: 22 }}><SuspensionCard me={me} onChange={onMe} /></div>}
       <div className="grid">
         <div className="stack">
         <section className="card">

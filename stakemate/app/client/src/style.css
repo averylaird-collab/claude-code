@@ -347,3 +347,12 @@ main+.site-footer{margin-top:-64px}
 .camwhen{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px}
 .camreview input[type=range]{min-height:0;padding:0;border:0;background:none;accent-color:var(--gold)}
 .camreview .seg{margin-top:8px}
+
+/* suspensions and appeals */
+.suspended{border-color:var(--neg)}
+.suspended .eyebrow{color:var(--neg)}
+.appeal{display:grid;gap:10px;margin-top:16px}
+.appeal textarea{min-height:120px;resize:vertical}
+.appeal-status{margin-top:16px;padding:14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font-size:14px}
+.appeal-msg{margin:8px 0;padding:10px 14px;border-left:3px solid var(--gold);background:var(--raise);border-radius:0 10px 10px 0;font-size:14px;white-space:pre-wrap}
+.review-note{margin:12px 0 0;padding:12px;border-radius:12px;background:var(--goldBg);font-size:14px}

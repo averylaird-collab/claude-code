@@ -68,7 +68,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
           : page === 'feedback' && me.admin ? <FeedbackPage />
           : page === 'settings' ? <SettingsPage me={me} onSignedOut={() => { setMe(null); location.hash = '#/play'; }} />
           : LEGAL[page] ? (() => { const L = LEGAL[page]; return <L />; })()
-          : <Play me={me} />}
+          : <Play me={me} onMe={refreshMe} />}
       </main>
       {!inGame && <Footer />}
       {!inGame && <FeedbackButton />}

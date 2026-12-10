@@ -8,6 +8,8 @@ import type { Perf, RatingView } from '../shared/protocol.ts';
 export interface User { id: number; username: string; email: string; banned: number; created_at: number; deleted_at?: number | null }
 /** Bump when the Terms or Privacy Policy change in a way players must accept again. */
 export const TERMS_VERSION = '2026-12-10';
+/** A suspended player can appeal once, within this many days. */
+export const APPEAL_DAYS = 30;
 export interface RatingRow extends Glicko { games: number; peak: number }
 
 const SESSION_DAYS = 30;
@@ -35,6 +37,15 @@ export class Store {
     this.db.prepare(`INSERT INTO user_networks (user_id, net, last_seen) VALUES (?, ?, ?)
       ON CONFLICT (user_id, net) DO UPDATE SET last_seen = excluded.last_seen`).run(userId, net, now);
     this.db.prepare('DELETE FROM user_networks WHERE last_seen < ?').run(now - 30 * 864e5);
+    // One account per person: an account on the same connection as a suspended player goes to a reviewer (never an
+    // automatic ban: families and housemates share Wi-Fi).
+    const me = this.db.prepare('SELECT banned FROM users WHERE id = ?').get(userId) as { banned: number } | undefined;
+    if (me && !me.banned) {
+      const suspended = this.db.prepare(`SELECT DISTINCT n.user_id AS id FROM user_networks n JOIN users u ON u.id = n.user_id
+        WHERE n.net = ? AND n.user_id != ? AND u.banned = 1 AND u.deleted_at IS NULL`).all(net, userId) as { id: number }[];
+      const add = this.db.prepare("INSERT OR IGNORE INTO account_alerts (user_id, other_id, kind, created_at) VALUES (?, ?, 'ban-evasion', ?)");
+      for (const s of suspended) add.run(userId, s.id, now);
+    }
   }
 
   async createUser(username: string, email: string, password: string): Promise<User> {
@@ -91,6 +102,26 @@ export class Store {
     return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE username = ?').get(name) as User | undefined) ?? null;
   }
   setBanned(id: number, banned: boolean) { this.db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, id); }
+  /** Suspend a player. The reason is shown to them; they can appeal once within APPEAL_DAYS. */
+  suspend(id: number, reason: string, by: number | null, game: string | null = null, now = Date.now()) {
+    this.db.prepare('UPDATE users SET banned = 1, banned_at = ?, ban_reason = ?, banned_by = ?, ban_game = ? WHERE id = ?').run(now, reason, by, game, id);
+  }
+  /** An appeal succeeded: the account plays again, and its fair-play bans count as cleared. */
+  restore(id: number) {
+    this.db.prepare('UPDATE users SET banned = 0 WHERE id = ?').run(id);
+    this.db.prepare("UPDATE analysis SET review_status = 'cleared' WHERE user_id = ? AND review_status = 'banned'").run(id);
+    this.db.prepare("UPDATE account_alerts SET status = 'dismissed' WHERE user_id = ? AND status = 'suspended'").run(id);
+  }
+  /** What a suspended player sees: why, when, and where their appeal stands. */
+  suspension(id: number) {
+    const u = this.db.prepare('SELECT banned, banned_at, ban_reason, ban_game FROM users WHERE id = ?').get(id) as
+      { banned: number; banned_at: number | null; ban_reason: string | null; ban_game: string | null } | undefined;
+    if (!u?.banned) return null;
+    const at = u.banned_at ?? 0;
+    const appeal = this.db.prepare('SELECT status, created_at, decided_at, note FROM appeals WHERE user_id = ? AND banned_at = ?').get(id, at) as
+      { status: string; created_at: number; decided_at: number | null; note: string | null } | undefined;
+    return { at, reason: u.ban_reason || 'Fair-play violation.', game: u.ban_game, appeal: appeal ?? null, appealUntil: at + APPEAL_DAYS * 864e5 };
+  }
   /**
    * A player was suspended for cheating: give back the rating points their opponents lost to them in the last
    * 30 days (each game once). Returns how many opponents got points back.
@@ -140,7 +171,8 @@ export class Store {
 
   recentGames(userId: number, limit = 20) {
     return this.db.prepare(`SELECT g.id, g.tc, g.perf, g.result, g.reason, g.source, g.ended_at, g.white_id, g.black_id,
-        w.username AS white_name, b.username AS black_name, g.white_rating, g.black_rating, g.white_diff, g.black_diff
+        w.username AS white_name, b.username AS black_name, g.white_rating, g.black_rating, g.white_diff, g.black_diff, g.refunded,
+        EXISTS (SELECT 1 FROM analysis a WHERE a.game_id = g.id AND a.review_status = 'open') AS under_review
       FROM games g JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id
       WHERE g.white_id = ? OR g.black_id = ? ORDER BY g.ended_at DESC LIMIT ?`).all(userId, userId, limit);
   }
