@@ -27,7 +27,9 @@ function load(file: string): Side[] {
     for (const c of ['w', 'b'] as const) {
       const s = c === 'w' ? r.white : r.black;
       if (s.kind === 'honest') continue; // the simulated honest opponents are not the subject here
-      out.push({ id: r.id, kind: s.kind, rating: s.kind === 'real' ? s.rating : SIM_RATING[s.rating] ?? s.rating, player: s.player, facts: moveFacts(r.pos, r.moves, c) });
+      // NEW_ACCOUNTS=1 judges simulated cheaters as brand-new accounts (rating floor of 1900, as the server does).
+      const simRating = Math.max(SIM_RATING[s.rating] ?? s.rating, process.env.NEW_ACCOUNTS ? 1900 : 0);
+      out.push({ id: r.id, kind: s.kind, rating: s.kind === 'real' ? s.rating : simRating, player: s.player, facts: moveFacts(r.pos, r.moves, c) });
     }
   }
   return out;
@@ -44,8 +46,10 @@ const pctS = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : '
 
 console.log(`Flag lines: one game ${MODEL.flagGame} (needs ${MODEL.minGameMoves}+ judged moves), run of games ${MODEL.flagPattern} (needs ${MODEL.minPatternMoves}+).`);
 console.log(`\nREAL PLAYERS (${real.length} player-games${half ? `, ${half} half` : ''})`);
-const realFlags = real.filter(s => judge(evidence(s.facts, s.rating), s.rating, 'game').flagged);
-console.log(`  wrongly flagged on one game:  new ${pctS(realFlags.length, real.length)}   old ${pctS(real.filter(s => oldRule(s.facts, s.rating)).length, real.length)}`);
+// The live system flags a game if the new evidence score crosses the line OR the old blatant-engine rule fires.
+const live = (s: Side) => judge(evidence(s.facts, s.rating), s.rating, 'game').flagged || oldRule(s.facts, s.rating);
+const realFlags = real.filter(live);
+console.log(`  wrongly flagged on one game:  live system ${pctS(realFlags.length, real.length)}   old rule alone ${pctS(real.filter(s => oldRule(s.facts, s.rating)).length, real.length)}`);
 for (const f of realFlags) { const e = evidence(f.facts, f.rating); console.log(`    - game ${f.id}, ${f.player} (${f.rating}): ${judge(e, f.rating, 'game').reason}`); }
 // Runs of games: groups of real games at similar ratings stand in for one player's history.
 for (const N of [5, 10]) {
@@ -59,13 +63,13 @@ for (const N of [5, 10]) {
 }
 
 console.log(`\nSIMULATED CHEATERS (${sims.length} games)`);
-console.log('  cheater       rating  games  caught in 1 game (new / old)   avg score   accounts caught over their games (new / old)');
+console.log('  cheater       rating  games  caught in 1 game (live / old)  avg score   accounts caught over their games (live / old)');
 const cells = new Map<string, Side[]>();
 for (const s of sims) { const k = `${s.kind}|${s.rating}`; cells.set(k, [...(cells.get(k) ?? []), s]); }
 const order = ['engine', 'second', 'half', 'third', 'fifth', 'blundercheck'];
 for (const k of [...cells.keys()].sort((a, b) => order.indexOf(a.split('|')[0]) - order.indexOf(b.split('|')[0]) || Number(a.split('|')[1]) - Number(b.split('|')[1]))) {
   const ss = cells.get(k)!, [kind, rating] = k.split('|');
-  const one = ss.filter(s => judge(evidence(s.facts, s.rating), s.rating, 'game').flagged).length;
+  const one = ss.filter(live).length;
   const old = ss.filter(s => oldRule(s.facts, s.rating)).length;
   const avg = ss.reduce((a, s) => a + scores(evidence(s.facts, s.rating)).z, 0) / ss.length;
   const players = new Map<string, Side[]>(); for (const s of ss) players.set(s.player, [...(players.get(s.player) ?? []), s]);
@@ -73,7 +77,7 @@ for (const k of [...cells.keys()].sort((a, b) => order.indexOf(a.split('|')[0]) 
   for (const g of players.values()) {
     let e: Evidence = EMPTY; const all: MoveFact[] = [];
     for (const s of g) { e = addEvidence(e, evidence(s.facts, s.rating)); all.push(...s.facts); }
-    if (judge(e, g[0].rating, 'pattern', g.length).flagged || g.some(s => judge(evidence(s.facts, s.rating), s.rating, 'game').flagged)) pn++;
+    if (judge(e, g[0].rating, 'pattern', g.length).flagged || g.some(live)) pn++;
     if (oldRule(all, g[0].rating, 40) || g.some(s => oldRule(s.facts, s.rating))) po++;
   }
   console.log(`  ${kind.padEnd(13)} ${rating.padStart(6)}  ${String(ss.length).padStart(5)}  ${pctS(one, ss.length).padStart(7)} / ${pctS(old, ss.length).padEnd(18)} ${avg.toFixed(1).padStart(8)}   ${pn}/${players.size} / ${po}/${players.size}`);

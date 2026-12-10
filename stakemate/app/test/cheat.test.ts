@@ -130,7 +130,10 @@ test('rating farming between two accounts: only 3 rated games a day, and the pai
     const flag = app.db.prepare("SELECT flag_reason FROM analysis WHERE user_id = ? AND flagged = 1 ORDER BY rowid DESC LIMIT 1").get(farmerId) as { flag_reason: string } | undefined;
     assert.ok(flag, 'the farming account was flagged');
     assert.match(flag!.flag_reason, /same internet connection/);
-    assert.match(flag!.flag_reason, /win-trading/);
+    const openFlags = (app.db.prepare("SELECT COUNT(*) AS n FROM analysis WHERE user_id = ? AND review_status = 'open'").get(farmerId) as { n: number }).n;
+    assert.equal(openFlags, 1, 'flagged once, not again for every later game');
+    // With five quick one-sided games, the win-trading pattern is spotted too.
+    assert.match(app.hub.collusion(games[4].id) ?? '', /win-trading/);
     // Suspending the farmer gives the feeder back the rating lost in the rated games, once.
     const feederId = farmerId === ids.farmer ? ids.feeder : ids.farmer;
     const feederRating = () => (app.db.prepare("SELECT rating FROM ratings WHERE user_id = ? AND perf = 'blitz'").get(feederId) as { rating: number }).rating;

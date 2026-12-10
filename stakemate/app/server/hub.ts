@@ -18,6 +18,7 @@ const BOT_IDLE_MS = 2 * 60 * 60_000; // untimed computer games untouched this lo
 const RATED_PER_PAIR_PER_DAY = 3; // further games between the same two players that day are casual (stops rating farming)
 const ABORT_LIMIT = 3, ABORT_WINDOW_MS = 60 * 60_000, ABORT_COOLDOWN_MS = 10 * 60_000; // repeated aborts pause matchmaking
 const DAY_MS = 24 * 60 * 60_000;
+const NEW_PLAYER_GAMES = 10, NEW_PLAYER_FLOOR = 1900; // see runAnalysis
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 export class Hub {
@@ -285,11 +286,16 @@ export class Hub {
           { moves: string; result: string; white_id: number; black_id: number; white_rating: number; black_rating: number; times: string; white_blurs: number; black_blurs: number } | undefined;
         if (!row) continue;
         const moves = row.moves ? row.moves.split(' ') : [];
-        const stats = await analyseGame(this.engine, moves, { w: row.white_rating, b: row.black_rating });
+        // A new account's rating hasn't settled: judge it against at least a strong club player, so a good player on a
+        // fresh account isn't mistaken for a cheater. Engine use still stands out against that.
+        const perf = (row as { perf?: string }).perf === 'rapid' ? 'rapid' : 'blitz';
+        const judged = (uid: number, r: number) => (this.store.rating(uid, perf).games < NEW_PLAYER_GAMES ? Math.max(r, NEW_PLAYER_FLOOR) : r);
+        const rw = judged(row.white_id, row.white_rating), rb = judged(row.black_id, row.black_rating);
+        const stats = await analyseGame(this.engine, moves, { w: rw, b: rb });
         const times = JSON.parse(row.times || '[]') as number[];
         const ins = this.store.db.prepare(`INSERT OR REPLACE INTO analysis (game_id, color, user_id, moves_analyzed, acpl, top1_rate, flagged, flag_reason, review_status, details)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-        for (const [c, uid, rating] of [['w', row.white_id, row.white_rating], ['b', row.black_id, row.black_rating]] as const) {
+        for (const [c, uid, rating] of [['w', row.white_id, rw], ['b', row.black_id, rb]] as const) {
           const s = stats[c], sc = scores(s.evidence);
           const details = { evidence: s.evidence, z: round2(sc.z), zTop1: round2(sc.zTop1), zLoss: round2(sc.zLoss),
             expTop1: s.evidence.n ? round2(s.evidence.expTop1 / s.evidence.n) : null, timing: timing(times, c), pageLeaves: c === 'w' ? row.white_blurs : row.black_blurs };
@@ -297,13 +303,16 @@ export class Hub {
           // This game on its own, then the player's recent games together: careful cheaters only show over a run of games.
           let v: { flagged: boolean; reason: string } = judge(s.evidence, rating, 'game');
           if (!v.flagged) v = screen(s, rating); // the original blatant-engine rule stays as a backstop
-          if (!v.flagged) {
+          // Pattern and collusion flags are about the player, not this game: don't repeat one while a flag is waiting
+          // for review, or soon after a reviewer cleared them (that history was already looked at).
+          const fresh = !this.recentlyReviewed(uid, id);
+          if (!v.flagged && fresh) {
             const p = this.recentEvidence(uid);
             if (p.games >= 2) { const j = judge(p.evidence, rating, 'pattern', p.games); if (j.flagged) v = j; }
           }
           // Two accounts working together: checked for the winner of each game.
           const won = (row.result === '1-0' && c === 'w') || (row.result === '0-1' && c === 'b');
-          const team = won ? this.collusion(id) : null;
+          const team = won && fresh ? this.collusion(id) : null;
           if (team) v = { flagged: true, reason: v.flagged ? `${v.reason} ${team}.` : `${team}.` };
           if (v.flagged) this.store.db.prepare("UPDATE analysis SET flagged = 1, flag_reason = ?, review_status = 'open' WHERE game_id = ? AND color = ?").run(v.reason, id, c);
         }
@@ -316,6 +325,14 @@ export class Hub {
       this.engine?.quit(); this.engine = null;
       if (!this.closed) setTimeout(() => this.runAnalysis(), 60_000).unref();
     } finally { this.analysing = false; }
+  }
+  /** True if the player has a flag waiting for review, or one was cleared within their last 10 analysed games. */
+  private recentlyReviewed(userId: number, exceptGame: string) {
+    const open = this.store.db.prepare("SELECT 1 FROM analysis WHERE user_id = ? AND review_status = 'open' AND game_id != ? LIMIT 1").get(userId, exceptGame);
+    if (open) return true;
+    const last = this.store.db.prepare(`SELECT a.review_status FROM analysis a JOIN games g ON g.id = a.game_id WHERE a.user_id = ? AND a.game_id != ?
+      ORDER BY g.ended_at DESC LIMIT 10`).all(userId, exceptGame) as { review_status: string }[];
+    return last.some(r => r.review_status === 'cleared');
   }
   /** A player's fair-play evidence over their last 20 analysed games, added up. */
   recentEvidence(userId: number) {

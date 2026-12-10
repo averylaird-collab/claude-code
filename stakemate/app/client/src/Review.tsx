@@ -31,7 +31,7 @@ export function ReviewPage() {
               <b><a href={'#/u/' + f.username}>{f.username}</a> <span className={'pill' + (f.review_status === 'open' ? ' open' : '')}>{f.review_status}</span></b>
               <span>{f.white_name} vs {f.black_name} · {f.tc} · {f.result} · played {f.color === 'w' ? 'white' : 'black'} at {f.rating} · <a href={'#/game/' + f.game_id}>open game</a></span>
               <p className="note" style={{ margin: '6px 0' }}>{f.flag_reason}</p>
-              <div className="stats">
+              {f.moves_analyzed === 0 && !(f.details.evidence?.n) ? <p className="sub" style={{ margin: 0 }}>Too short to judge the moves. Check the accounts' other games.</p> : <div className="stats">
                 {f.details.z !== undefined && <div><span>Evidence, this game</span><b>{f.details.z}</b></div>}
                 <div><span>Evidence, last {f.recent.games} games</span><b>{f.recent.z}</b></div>
                 {f.details.expTop1 != null && <div><span>Top move, typical at {f.rating}</span><b>{pct(f.details.expTop1)}</b></div>}
@@ -43,8 +43,8 @@ export function ReviewPage() {
                 <div><span>Engine top move</span><b>{pct(f.top1_rate)}</b></div>
                 <div><span>Moves judged</span><b>{f.moves_analyzed}</b></div>
                 <div><span>Last {f.history.games} {f.history.games === 1 ? "game" : "games"}</span><b>{Math.round(f.history.acpl)} / {pct(f.history.top1)}</b></div>
-                <div><span>Flags in those</span><b>{f.history.flags}</b></div>
-              </div>
+                <div><span>Flags in those</span><b>{f.history.flags ?? 0}</b></div>
+              </div>}
             </div>
             {f.review_status === 'open' && (
               <span className="row" style={{ flex: '0 1 220px' }}>
