@@ -31,7 +31,7 @@ export function FeedbackButton() {
             {state === 'sent' ? (
               <>
                 <h3>Thank you</h3>
-                <p className="sub">Your feedback went straight to the Stakemate team.</p>
+                <p className="sub">Your feedback went straight to the Prizemate team.</p>
                 <div className="row"><button type="button" className="primary" onClick={close}>Done</button></div>
               </>
             ) : (

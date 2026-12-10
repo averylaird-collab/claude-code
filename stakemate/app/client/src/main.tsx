@@ -45,7 +45,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
   return (
     <>
       <header className="top">
-        <a className="brand" href="#/play"><Logo />Stakemate</a>
+        <a className="brand" href="#/play"><Logo />Prizemate</a>
         <nav aria-label="Main">
           {nav('play', 'Play')}{nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
           {me.admin && nav('review', 'Fair play')}{me.admin && nav('feedback', 'Feedback')}
@@ -87,7 +87,7 @@ function App() {
   if (!me) {
     // Legal pages are public, so people can read them before signing up.
     const L = LEGAL[page];
-    if (L) return <><header className="top"><a className="brand" href="#/"><Logo />Stakemate</a><a href="#/" className="chip" style={{ textDecoration: 'none' }}><b>Sign up or log in</b></a></header><main><L /></main><Footer /></>;
+    if (L) return <><header className="top"><a className="brand" href="#/"><Logo />Prizemate</a><a href="#/" className="chip" style={{ textDecoration: 'none' }}><b>Sign up or log in</b></a></header><main><L /></main><Footer /></>;
     return <><Auth onIn={setMe} /><Footer /></>;
   }
   return (

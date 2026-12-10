@@ -5,7 +5,7 @@ import { api, type Me, type GameRow } from './api.ts';
 import { useLive } from './live.tsx';
 import { Board } from './Board.tsx';
 import { go } from './nav.ts';
-import { play } from './sound.ts';
+import { play, moveSound } from './sound.ts';
 import { useSettings } from './settings.ts';
 import { CameraPanel, stopCamera, useRecorder } from './proctor.tsx';
 
@@ -65,9 +65,18 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
     const prev = heard.current;
     heard.current = { id: g.id, moves: g.moves.length, status: g.status };
     if (!prev || prev.id !== g.id) { if (g.status === 'started' && g.moves.length === 0) play('start'); return; }
-    if (g.moves.length > prev.moves) { const san = g.sans.at(-1) ?? ''; play(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move'); }
+    if (g.moves.length > prev.moves) play(moveSound(g.sans.at(-1) ?? ''));
     if (prev.status === 'started' && g.status === 'ended') setTimeout(() => play('end'), 150);
   }, [g]);
+  // A quiet double tick, once per game, when your own clock drops under 10 seconds.
+  const warned = useRef<string | null>(null);
+  useEffect(() => {
+    if (!g || !rec || g.status !== 'started' || g.tc === 'none' || !g.clockRunning || warned.current === g.id) return;
+    const mine = g.white.id === me.id ? 'w' : g.black.id === me.id ? 'b' : null;
+    if (!mine || g.turn !== mine) return;
+    const ms = g.clocks[mine] - (Date.now() - rec.at);
+    if (ms > 0 && ms < 10_000) { warned.current = g.id; play('lowtime'); }
+  });
   useEffect(() => { if (ended && g) onEnd(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!g || g.status !== 'started') return; const t = setInterval(() => tick(n => n + 1), 100); return () => clearInterval(t); }, [g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 

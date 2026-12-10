@@ -88,7 +88,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
         <p className="eyebrow">{greeting()}</p>
         <h1>{me.suspension ? <>Hello, <em>{me.username}</em></> : <>Ready for a game, <em>{me.username}</em>?</>}</h1>
         {stats && (
-          <div className="live-stats" aria-label="Right now on Stakemate">
+          <div className="live-stats" aria-label="Right now on Prizemate">
             <span><i />{stats.online} online</span>
             <span>{stats.playing} {stats.playing === 1 ? 'game' : 'games'} in progress</span>
             {stats.searching > 0 && <span>{stats.searching} looking for a match</span>}

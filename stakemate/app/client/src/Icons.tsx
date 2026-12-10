@@ -1,4 +1,4 @@
-// Thin-stroke icons drawn for Stakemate (no icon library needed).
+// Thin-stroke icons drawn for Prizemate (no icon library needed).
 import type { ReactNode } from 'react';
 
 const S = ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -16,7 +16,7 @@ export const Gear = (p: { className?: string }) => <S {...p}><circle cx="12" cy=
 export const Chat = (p: { className?: string }) => <S {...p}><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" /></S>;
 export const Pawn = (p: { className?: string }) => <svg className={p.className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3.2 3.2 0 0 1 2 5.7c1.5.9 2.3 2.4 2.3 4.1h-2l1.1 4H8.6l1.1-4h-2c0-1.7.8-3.2 2.3-4.1A3.2 3.2 0 0 1 12 3zM7 18.5h10a1 1 0 0 1 1 1V21H6v-1.5a1 1 0 0 1 1-1z" /></svg>;
 
-/** The Stakemate mark: a pawn in a circle with a thin gold ring. */
+/** The Prizemate mark: a pawn in a circle with a thin gold ring. */
 export const Logo = () => (
   <svg viewBox="0 0 40 40" aria-hidden="true">
     <circle cx="20" cy="20" r="19" fill="var(--btn)" />

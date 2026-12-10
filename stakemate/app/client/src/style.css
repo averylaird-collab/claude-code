@@ -1,4 +1,4 @@
-/* Stakemate — "fancy, super clean and sleek"
+/* Prizemate — "fancy, super clean and sleek"
    Warm off-white and near-black, one thin gold accent, Instrument Serif for display, Inter Tight for everything else.
    Hairline borders, generous space, soft depth. Follows the device's light/dark setting. */
 :root{color-scheme:light dark;
@@ -365,3 +365,10 @@ main+.site-footer{margin-top:-64px}
 .pwform{display:grid;gap:10px;margin-top:12px}
 .pwform label{display:grid;gap:6px;font-weight:600;font-size:13px;color:var(--soft)}
 .okmsg{color:var(--pos);font-size:14px;margin:4px 0 0}
+
+/* sound style and try-it buttons */
+.sound-set{padding:4px 0 12px}
+.sound-set .seg{margin-bottom:10px}
+.sound-try{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--soft)}
+.sound-try .chip{min-height:32px;padding:0 12px;font-size:13px;align-items:center;background:var(--card);color:var(--ink);cursor:pointer}
+.sound-try .chip:hover{border-color:var(--line2)}

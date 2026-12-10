@@ -1,6 +1,6 @@
 {
-  "name": "Stakemate",
-  "short_name": "Stakemate",
+  "name": "Prizemate",
+  "short_name": "Prizemate",
   "description": "Rated chess against players at your level.",
   "start_url": "/#/play",
   "scope": "/",

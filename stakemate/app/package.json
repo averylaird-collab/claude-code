@@ -1,9 +1,9 @@
 {
-  "name": "stakemate",
+  "name": "prizemate",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Stakemate phase 1: free rated chess with matchmaking and fair-play checks",
+  "description": "Prizemate phase 1: free rated chess with matchmaking and fair-play checks",
   "scripts": {
     "dev": "concurrently -k -n server,client \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/index.ts",

@@ -27,10 +27,11 @@ export interface Settings {
   lastMove: boolean;
   animate: boolean;
   sound: boolean;
+  soundSet: 'wood' | 'soft';
   autoQueen: boolean;
   confirmResign: boolean;
 }
-export const DEFAULTS: Settings = { theme: 'system', board: 'sage', pieces: 'classic', coords: true, hints: true, lastMove: true, animate: true, sound: true, autoQueen: false, confirmResign: true };
+export const DEFAULTS: Settings = { theme: 'system', board: 'sage', pieces: 'classic', coords: true, hints: true, lastMove: true, animate: true, sound: true, soundSet: 'wood', autoQueen: false, confirmResign: true };
 
 const KEY = 'sm.settings';
 function load(): Settings {
@@ -39,6 +40,7 @@ function load(): Settings {
     if (!(v.board in BOARDS)) v.board = DEFAULTS.board;
     if (!(v.pieces in PIECES)) v.pieces = DEFAULTS.pieces;
     if (!['system', 'light', 'dark'].includes(v.theme)) v.theme = 'system';
+    if (v.soundSet !== 'soft') v.soundSet = 'wood';
     return v;
   } catch { return { ...DEFAULTS }; }
 }

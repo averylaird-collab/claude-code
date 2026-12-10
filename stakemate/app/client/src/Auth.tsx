@@ -25,11 +25,11 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };
-  const title = mode === 'signup' ? 'Join Stakemate' : mode === 'login' ? 'Welcome back' : 'Reset your password';
+  const title = mode === 'signup' ? 'Join Prizemate' : mode === 'login' ? 'Welcome back' : 'Reset your password';
   return (
     <main>
       <div className="auth">
-      <div className="brand"><Logo />Stakemate</div>
+      <div className="brand"><Logo />Prizemate</div>
       <div className="card">
         <h2>{title}</h2>
         <p className="sub">{mode === 'forgot' ? "Enter the email on your account and we'll send you a link to choose a new password." : 'Rated chess against players at your level. Free during the beta.'}</p>
@@ -90,7 +90,7 @@ export function ResetPassword({ token, onIn }: { token: string; onIn(m: Me): voi
   return (
     <main>
       <div className="auth">
-      <div className="brand"><Logo />Stakemate</div>
+      <div className="brand"><Logo />Prizemate</div>
       <div className="card">
         <h2>Choose a new password</h2>
         {!state ? <p className="sub">Checking your link…</p>

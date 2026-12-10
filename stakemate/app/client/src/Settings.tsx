@@ -110,10 +110,24 @@ export function SettingsPage({ me, onSignedOut }: { me: Me; onSignedOut(): void 
               <div className="toggle">
                 <span><b>Sounds</b><small>Move, capture and game sounds</small></span>
                 <span className="toggle-end">
-                  {s.sound && <button type="button" className="linkbtn" onClick={() => play('capture')}>Test</button>}
                   <button type="button" role="switch" aria-checked={s.sound} aria-label="Sounds" onClick={() => setSettings({ sound: !s.sound })}><i /></button>
                 </span>
               </div>
+              {s.sound && (
+                <div className="sound-set">
+                  <div className="seg" role="group" aria-label="Sound style">
+                    {([['wood', 'Wood'], ['soft', 'Soft']] as const).map(([k, label]) => (
+                      <button key={k} type="button" aria-pressed={s.soundSet === k} onClick={() => setSettings({ soundSet: k })}>{label}</button>
+                    ))}
+                  </div>
+                  <div className="sound-try">
+                    <span>Try:</span>
+                    {([['move', 'Move'], ['capture', 'Capture'], ['castle', 'Castle'], ['check', 'Check'], ['promote', 'Promote'], ['start', 'Start'], ['end', 'End']] as const).map(([k, label]) => (
+                      <button key={k} type="button" className="chip" onClick={() => play(k)}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         </div>

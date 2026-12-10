@@ -28,12 +28,12 @@ function Doc({ title, intro, children }: { title: string; intro: ReactNode; chil
 export function Terms() {
   const contact = useContact();
   return (
-    <Doc title="Terms of Service" intro={<>These terms are the agreement between you and Stakemate when you use the Stakemate website or app. Please read them. By creating an account, you agree to them.</>}>
-      <h2>1. What Stakemate is</h2>
-      <p>Stakemate is an online chess site in a free beta. You can play rated games against other people, challenge friends and play against a computer opponent.</p>
-      <p><b>There is no real money on Stakemate today.</b> You can't deposit money, pay entry fees, place bets or win prizes. If we add paid features later, they will come with their own terms, will be for adults only (18 or older), and may not be offered everywhere.</p>
+    <Doc title="Terms of Service" intro={<>These terms are the agreement between you and Prizemate when you use the Prizemate website or app. Please read them. By creating an account, you agree to them.</>}>
+      <h2>1. What Prizemate is</h2>
+      <p>Prizemate is an online chess site in a free beta. You can play rated games against other people, challenge friends and play against a computer opponent.</p>
+      <p><b>There is no real money on Prizemate today.</b> You can't deposit money, pay entry fees, place bets or win prizes. If we add paid features later, they will come with their own terms, will be for adults only (18 or older), and may not be offered everywhere.</p>
 
-      <h2>2. Who can use Stakemate</h2>
+      <h2>2. Who can use Prizemate</h2>
       <ul>
         <li>You must be at least 13 years old. If you are under 18, you should have a parent's or guardian's permission.</li>
         <li>One account per person. Don't create extra accounts, share your account or let someone else play on it. If your account is suspended, don't open a new one: appeal instead. New accounts linked to a suspended player are closed too.</li>
@@ -50,28 +50,28 @@ export function Terms() {
       <ul>
         <li>harass, threaten or abuse other players, or post hateful or sexual content;</li>
         <li>choose a username that is offensive or pretends to be someone else;</li>
-        <li>hack, overload or interfere with Stakemate, or use bots or scripts to play or to collect data;</li>
+        <li>hack, overload or interfere with Prizemate, or use bots or scripts to play or to collect data;</li>
         <li>take advantage of bugs (please report them with the Feedback button instead);</li>
         <li>buy, sell or trade accounts.</li>
       </ul>
 
       <h2>5. Your games and feedback</h2>
-      <p>Other players can see your username, ratings, online status and the games you play, including every move. If you send us feedback or ideas, you let us use them to improve Stakemate without owing you anything.</p>
+      <p>Other players can see your username, ratings, online status and the games you play, including every move. If you send us feedback or ideas, you let us use them to improve Prizemate without owing you anything.</p>
 
       <h2>6. This is a beta</h2>
-      <p>Stakemate is still being built. Features may change or disappear, things may break, and the site may go offline. During the beta we may need to reset ratings or delete accounts and game history. Please don't rely on Stakemate to keep anything important.</p>
+      <p>Prizemate is still being built. Features may change or disappear, things may break, and the site may go offline. During the beta we may need to reset ratings or delete accounts and game history. Please don't rely on Prizemate to keep anything important.</p>
 
       <h2>7. Ending your account</h2>
-      <p>You can delete your account at any time in Settings. We may warn, suspend or close accounts that break these terms or the Fair Play rules, or that put other players or Stakemate at risk. If we suspend your account, we tell you why when you log in, and you can appeal once within 30 days, as the <a href="#/fair-play">Fair Play rules</a> explain.</p>
+      <p>You can delete your account at any time in Settings. We may warn, suspend or close accounts that break these terms or the Fair Play rules, or that put other players or Prizemate at risk. If we suspend your account, we tell you why when you log in, and you can appeal once within 30 days, as the <a href="#/fair-play">Fair Play rules</a> explain.</p>
 
       <h2>8. No guarantees</h2>
-      <p>Stakemate is provided "as is" and "as available." To the extent the law allows, we make no promises about it, including that it will be available, error-free or fit for a particular purpose.</p>
+      <p>Prizemate is provided "as is" and "as available." To the extent the law allows, we make no promises about it, including that it will be available, error-free or fit for a particular purpose.</p>
 
       <h2>9. Limits on our responsibility</h2>
-      <p>To the extent the law allows, Stakemate is not responsible for indirect or consequential losses, or for lost data, ratings or games. Our total responsibility for any claim is limited to what you paid us to use Stakemate in the 12 months before the claim. During the free beta, that is nothing. Some places don't allow some of these limits, so they may not all apply to you.</p>
+      <p>To the extent the law allows, Prizemate is not responsible for indirect or consequential losses, or for lost data, ratings or games. Our total responsibility for any claim is limited to what you paid us to use Prizemate in the 12 months before the claim. During the free beta, that is nothing. Some places don't allow some of these limits, so they may not all apply to you.</p>
 
       <h2>10. Changes to these terms</h2>
-      <p>We may update these terms. If a change is important, we'll tell you on the site, and we may ask you to accept the new terms. If you keep using Stakemate after a change, you accept it.</p>
+      <p>We may update these terms. If a change is important, we'll tell you on the site, and we may ask you to accept the new terms. If you keep using Prizemate after a change, you accept it.</p>
 
       <h2>11. Which law applies</h2>
       <p>These terms are governed by the laws of the State of Texas, USA, without regard to its conflict-of-law rules.</p>
@@ -83,7 +83,7 @@ export function Terms() {
       <ul className="small">
         <li>Computer opponent and game analysis: <a href="https://stockfishchess.org" target="_blank" rel="noreferrer">Stockfish</a> (GNU GPL v3), running on our servers.</li>
         <li>Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noreferrer">chess.js</a> (BSD 2-Clause).</li>
-        <li>Classic and Ivory piece images: by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noreferrer">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394" target="_blank" rel="noreferrer">Rfc1394</a> from Wikimedia Commons, via <a href="https://github.com/shaack/cm-chessboard" target="_blank" rel="noreferrer">cm-chessboard</a>; recoloured by Stakemate. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>.</li>
+        <li>Classic and Ivory piece images: by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noreferrer">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394" target="_blank" rel="noreferrer">Rfc1394</a> from Wikimedia Commons, via <a href="https://github.com/shaack/cm-chessboard" target="_blank" rel="noreferrer">cm-chessboard</a>; recoloured by Prizemate. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>.</li>
         <li>Fonts: Instrument Serif and Inter Tight (SIL Open Font License).</li>
       </ul>
     </Doc>
@@ -93,7 +93,7 @@ export function Terms() {
 export function Privacy() {
   const contact = useContact();
   return (
-    <Doc title="Privacy Policy" intro={<>This policy explains what information Stakemate collects, why, and what choices you have. The short version: we collect only what we need to run the site, we don't sell your information, and there are no ads or trackers.</>}>
+    <Doc title="Privacy Policy" intro={<>This policy explains what information Prizemate collects, why, and what choices you have. The short version: we collect only what we need to run the site, we don't sell your information, and there are no ads or trackers.</>}>
       <h2>What we collect</h2>
       <ul>
         <li><b>Account details:</b> your username, email address and password. Your password is stored only in scrambled form (a bcrypt hash), so we can't read it.</li>
@@ -111,9 +111,9 @@ export function Privacy() {
 
       <h2>How we use it</h2>
       <ul>
-        <li>to run Stakemate: your account, live games, matchmaking, ratings and friends;</li>
+        <li>to run Prizemate: your account, live games, matchmaking, ratings and friends;</li>
         <li>to keep games fair and the site safe, including checking games for engine use and preventing abuse;</li>
-        <li>to fix problems and improve Stakemate using your feedback;</li>
+        <li>to fix problems and improve Prizemate using your feedback;</li>
         <li>to send you a password reset email when you ask for one;</li>
         <li>to contact you about your account, if we ever need to.</li>
       </ul>
@@ -125,10 +125,10 @@ export function Privacy() {
       <ul>
         <li><b>Other players</b> can see your username, ratings, online status, game history and the moves of your games.</li>
         <li><b>Nobody else</b> can see your email address or password, except the email service below.</li>
-        <li><b>Camera pictures</b> can be seen only by Stakemate's fair-play reviewers. Your opponent can't see them, and we never publish them.</li>
+        <li><b>Camera pictures</b> can be seen only by Prizemate's fair-play reviewers. Your opponent can't see them, and we never publish them.</li>
         <li><b>Our hosting provider</b> (Render, in the United States) stores and processes data for us so the site can run. Fonts and chess pieces are served from our own site, not loaded from other companies.</li>
         <li><b>Our email service</b> (Resend, in the United States) receives your email address and username only to deliver emails you ask for, such as a password reset link.</li>
-        <li>We may share information if the law requires it, or to protect players or Stakemate from harm or fraud.</li>
+        <li>We may share information if the law requires it, or to protect players or Prizemate from harm or fraud.</li>
       </ul>
 
       <h2>How long we keep it</h2>
@@ -138,7 +138,7 @@ export function Privacy() {
       <p>Passwords are hashed, the login cookie can't be read by scripts on the page, and the live site uses an encrypted connection (HTTPS). No system is perfectly secure, so please use a password you don't use anywhere else.</p>
 
       <h2>Children</h2>
-      <p>Stakemate is not for children under 13. If we learn that a child under 13 has created an account, we will delete it. If you are a parent and think your child has an account, please contact us.</p>
+      <p>Prizemate is not for children under 13. If we learn that a child under 13 has created an account, we will delete it. If you are a parent and think your child has an account, please contact us.</p>
 
       <h2>Your choices</h2>
       <ul>
@@ -159,7 +159,7 @@ export function Privacy() {
 export function FairPlay() {
   const contact = useContact();
   return (
-    <Doc title="Fair Play rules" intro={<>Stakemate only works if every game is a fair fight between two people. These rules apply to every rated game and friend challenge.</>}>
+    <Doc title="Fair Play rules" intro={<>Prizemate only works if every game is a fair fight between two people. These rules apply to every rated game and friend challenge.</>}>
       <h2>Not allowed</h2>
       <ul>
         <li>Using a chess engine, chess app, analysis board or any software for advice during your games, on any device.</li>
@@ -172,7 +172,7 @@ export function FairPlay() {
       </ul>
 
       <h2>How we check</h2>
-      <p>After every rated game and friend challenge, Stakemate analyses both players' moves with the Stockfish chess engine. For each move we know how clear the best move was, and we compare how often you found it, and how much you gave away, with what honest players of your rating do in the same kind of position. The evidence adds up across your recent games, so occasional engine use shows up over time even when no single game looks unusual.</p>
+      <p>After every rated game and friend challenge, Prizemate analyses both players' moves with the Stockfish chess engine. For each move we know how clear the best move was, and we compare how often you found it, and how much you gave away, with what honest players of your rating do in the same kind of position. The evidence adds up across your recent games, so occasional engine use shows up over time even when no single game looks unusual.</p>
       <p>We also look at how long each move took, whether your game page was hidden or left while it was your move, and signs of two accounts working together (such as the same internet connection, or a run of quick, one-sided results between the same players).</p>
       <p>Anything unusual is sent to a person for review. <b>A computer flag alone never bans anyone.</b> Reviewers look at the games and the player's history before deciding. No check is perfect, and we keep improving them.</p>
       <p>Games against the computer opponent are just for fun and aren't checked.</p>
@@ -210,7 +210,7 @@ export function FairPlay() {
 export function Footer() {
   return (
     <footer className="site-footer">
-      <span>© 2026 Stakemate</span>
+      <span>© 2026 Prizemate</span>
       <a href="#/terms">Terms</a><a href="#/privacy">Privacy</a><a href="#/fair-play">Fair play</a>
     </footer>
   );

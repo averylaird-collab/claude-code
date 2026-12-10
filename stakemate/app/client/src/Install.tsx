@@ -1,4 +1,4 @@
-// "Put Stakemate on your home screen": a one-tap install on Android/Chrome, short instructions on iPhone.
+// "Put Prizemate on your home screen": a one-tap install on Android/Chrome, short instructions on iPhone.
 import { useEffect, useState } from 'react';
 
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -22,7 +22,7 @@ export function InstallCard() {
       <div>
         <b>Get the app</b>
         {deferred
-          ? <p>Add Stakemate to your home screen. It opens full screen, like an app.</p>
+          ? <p>Add Prizemate to your home screen. It opens full screen, like an app.</p>
           : <p>On iPhone: tap the <b style={{ display: 'inline', font: 'inherit', fontWeight: 600 }}>Share</b> button in Safari, then <b style={{ display: 'inline', font: 'inherit', fontWeight: 600 }}>Add to Home Screen</b>.</p>}
         <div className="row">
           {deferred && <button type="button" className="primary" onClick={async () => { await deferred!.prompt(); const c = await deferred!.userChoice; if (c.outcome === 'accepted') dismiss(); deferred = null; rerender(n => n + 1); }}>Install</button>}

@@ -2,7 +2,7 @@
 Chess pieces: copies from Wikimedia Commons (Category:SVG chess pieces/Standard)
 Authors: Cburnett (https://en.wikipedia.org/wiki/User:Cburnett) and Rfc1394 (https://en.wikipedia.org/wiki/User:Rfc1394)
 Prepared as a sprite by shaack for cm-chessboard (https://github.com/shaack/cm-chessboard).
-Modified for Stakemate: colours replaced with CSS custom properties (pl = light, pd = dark) so the set can be recoloured.
+Modified for Prizemate: colours replaced with CSS custom properties (pl = light, pd = dark) so the set can be recoloured.
 License: Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/
 This file remains under CC BY-SA 3.0.
 -->
