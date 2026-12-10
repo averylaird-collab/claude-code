@@ -13,6 +13,8 @@ export interface Flag {
   game_id: string; color: 'w' | 'b'; user_id: number; username: string; banned: number; moves_analyzed: number; acpl: number; top1_rate: number;
   flag_reason: string; review_status: string; tc: TimeControl; result: string; ended_at: number; white_name: string; black_name: string;
   rating: number; expectedAcpl: number; history: { games: number; acpl: number; top1: number; flags: number };
+  details: { z?: number; zTop1?: number; zLoss?: number; expTop1?: number | null; timing?: { moves: number; avgSecs: number; evenness: number } | null; pageLeaves?: number };
+  recent: { games: number; z: number };
 }
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }

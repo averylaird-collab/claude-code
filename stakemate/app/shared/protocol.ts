@@ -51,6 +51,7 @@ export type ClientMsg =
   | { t: 'resign'; gameId: string }
   | { t: 'draw'; gameId: string }
   | { t: 'abort'; gameId: string }
+  | { t: 'blur'; gameId: string }
   | { t: 'watch'; gameId: string }
   | { t: 'challenge'; to: number; tc: TimeControl }
   | { t: 'challenge-accept'; id: string }

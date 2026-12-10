@@ -41,6 +41,7 @@ Any host that runs a Docker container with a disk attached works (for example Fl
 | `ANALYSIS_DEPTH` | 12 | How deep Stockfish looks at each position after a game |
 | `MAX_BAND` | 150 | Largest rating gap matchmaking will ever allow |
 | `PUBLIC_ORIGIN` | none | In production, only accept game connections from this site |
+| `SIGNUP_LIMIT` | 8 | New accounts allowed per connection per hour |
 | `CONTACT_EMAIL` | none | Email address shown on the Terms and Privacy pages. Without it, those pages point people to the Feedback button |
 
 ## How it works
@@ -48,7 +49,9 @@ Any host that runs a Docker container with a disk attached works (for example Fl
 - `server/game.ts`: a live game. Clocks start after both first moves; no first move in 30 s aborts the game. The server checks every move with chess.js.
 - `server/matchmaking.ts`: pairs players within 50 rating points, widening by 50 every 15 s, capped at `MAX_BAND`. Players queue at no lower than 100 below their peak rating (stops sandbagging).
 - `server/glicko.ts`: Glicko-2 ratings, the system Lichess uses. A `?` after a rating means it is still settling.
-- `server/analysis.ts`: after each game Stockfish measures each side's average centipawn loss and how often they played the engine's top move, skipping the opening and already-decided positions. `server/hub.ts` flags a game, or a pattern across a player's last 20 games, for human review. A flag never bans anyone by itself.
+- **Fair play** (`server/analysis.ts`, `server/fairplay.ts`): after each rated game Stockfish looks at every position (top 3 moves, depth 12). For each move it records whether the player found the top move, how much winning chance they gave away, and how clear the best move was. A model fitted on real human games (`server/fairplay-model.json`) says what an honest player of that rating would do; the difference becomes an *evidence score* (0 = typical). One game flags at 3.0, the player's last 20 games added together at 3.5. The original blatant-engine rule stays as a backstop. Reviewers also see think times and how often the player left the game page on their move. A flag never bans anyone by itself.
+- **Collusion and abuse:** only 3 rated games a day between the same two players; the winner of each game is checked for sharing an internet connection with the loser (stored as a keyed hash, never the address) and for a run of quick one-sided wins (win-trading). Aborting 3 queue games within an hour pauses matchmaking for 10 minutes. Sign-ups are limited per connection (`SIGNUP_LIMIT`, default 8 an hour). A bad or oversized message closes only that connection.
+- **Re-tuning the model** (`tools/`): `fairplay-sim.ts real` annotates real games (any Lichess-format NDJSON export with clocks), `fairplay-sim.ts gen` plays simulated honest players and six kinds of cheater, `fairplay-fit.py` fits the model, and `fairplay-eval.ts` reports false flags on real games and how often each cheater type is caught. Once Stakemate has its own games, refit on those.
 - `client/`: the React web app (Play, game board, Friends, Profile, Fair play review, Feedback).
 - `server/bot.ts`: the computer opponent. Stockfish at ten levels (skill level, search depth and time limit rise with the level; levels 1 to 5 also mix in random moves so beginners can win). Computer games are never rated or saved, can be played with no clock, and use their own Stockfish process so they don't slow down fair-play checks.
 - **Feedback:** every page has a Feedback button. Admins read messages on the Feedback page; each one is also written to the server log as a line starting `FEEDBACK`, so nothing is lost on hosts that wipe the database (such as Render's free plan).

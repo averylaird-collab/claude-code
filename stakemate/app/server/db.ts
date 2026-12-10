@@ -71,11 +71,28 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       created_at INTEGER NOT NULL,
       done INTEGER NOT NULL DEFAULT 0
     );
+    -- Fair play: which internet connections an account has used, stored only as a keyed hash (never the address).
+    CREATE TABLE IF NOT EXISTS user_networks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      net TEXT NOT NULL,
+      last_seen INTEGER NOT NULL,
+      PRIMARY KEY (user_id, net)
+    );
+    CREATE INDEX IF NOT EXISTS user_networks_net ON user_networks(net);
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   // Columns added after launch (SQLite has no ADD COLUMN IF NOT EXISTS).
   const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name));
   if (!cols.has('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
   if (!cols.has('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
   if (!cols.has('deleted_at')) db.exec('ALTER TABLE users ADD COLUMN deleted_at INTEGER');
+  const addCols = (table: string, defs: Record<string, string>) => {
+    const have = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(c => c.name));
+    for (const [name, def] of Object.entries(defs)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
+  };
+  // Seconds per move (server-measured) and how often each player left the game page on their own move.
+  addCols('games', { times: "TEXT NOT NULL DEFAULT '[]'", white_blurs: 'INTEGER NOT NULL DEFAULT 0', black_blurs: 'INTEGER NOT NULL DEFAULT 0', refunded: 'INTEGER NOT NULL DEFAULT 0' });
+  // Extra fair-play measurements, as JSON, shown to reviewers.
+  addCols('analysis', { details: "TEXT NOT NULL DEFAULT '{}'" });
   return db;
 }

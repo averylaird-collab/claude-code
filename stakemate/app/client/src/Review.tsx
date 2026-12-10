@@ -10,13 +10,18 @@ export function ReviewPage() {
   useEffect(() => { load(); }, []);
   const decide = async (f: Flag, action: 'clear' | 'ban') => {
     if (action === 'ban' && !confirm(`Suspend ${f.username}? They won't be able to play.`)) return;
-    try { await api(`/review/${f.game_id}/${f.color}`, { action }); load(); } catch (x) { setErr((x as Error).message); }
+    try {
+      const r = await api<{ refunded: number }>(`/review/${f.game_id}/${f.color}`, { action });
+      if (action === 'ban') alert(`${f.username} is suspended. ${r.refunded ? `${r.refunded} opponent${r.refunded === 1 ? '' : 's'} got back the rating points they lost to them.` : 'No opponents needed rating points back.'}`);
+      load();
+    } catch (x) { setErr((x as Error).message); }
   };
   const open = flags?.filter(f => f.review_status === 'open').length ?? 0;
   return (
     <section className="card">
       <h2>Fair-play review</h2>
-      <p className="sub">Stockfish flags engine-like games. A flag is a reason to look, not proof: check the game and the player's history before deciding. {flags && `${open} waiting for review.`}</p>
+      <p className="sub">Stockfish flags engine-like games and signs of two accounts working together. A flag is a reason to look, not proof: check the game and the player's history before deciding. {flags && `${open} waiting for review.`}</p>
+      <p className="note">The evidence score compares the player with honest players of the same rating: 0 is typical, and the higher it is, the less likely honest play is. One game flags at 3, a run of games at 3.5. Even think times (low evenness) and leaving the page on their move are supporting signs only.</p>
       {err && <p className="err">{err}</p>}
       {flags && flags.length === 0 && <p className="sub">Nothing flagged yet.</p>}
       <ul className="list">
@@ -27,6 +32,12 @@ export function ReviewPage() {
               <span>{f.white_name} vs {f.black_name} · {f.tc} · {f.result} · played {f.color === 'w' ? 'white' : 'black'} at {f.rating} · <a href={'#/game/' + f.game_id}>open game</a></span>
               <p className="note" style={{ margin: '6px 0' }}>{f.flag_reason}</p>
               <div className="stats">
+                {f.details.z !== undefined && <div><span>Evidence, this game</span><b>{f.details.z}</b></div>}
+                <div><span>Evidence, last {f.recent.games} games</span><b>{f.recent.z}</b></div>
+                {f.details.expTop1 != null && <div><span>Top move, typical at {f.rating}</span><b>{pct(f.details.expTop1)}</b></div>}
+                {f.details.timing && <div><span>Avg. think time</span><b>{f.details.timing.avgSecs}s</b></div>}
+                {f.details.timing && <div><span>Think-time evenness</span><b>{f.details.timing.evenness}</b></div>}
+                {f.details.pageLeaves !== undefined && <div><span>Left page on their move</span><b>{f.details.pageLeaves}×</b></div>}
                 <div><span>Avg. centipawn loss</span><b>{Math.round(f.acpl)}</b></div>
                 <div><span>Expected at {f.rating}</span><b>~{f.expectedAcpl}</b></div>
                 <div><span>Engine top move</span><b>{pct(f.top1_rate)}</b></div>

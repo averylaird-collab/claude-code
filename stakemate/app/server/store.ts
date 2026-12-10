@@ -1,5 +1,5 @@
 // Data access: users, sessions, ratings, games, friends.
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { DB } from './db.ts';
 import { START, PROVISIONAL_RD, type Glicko } from './glicko.ts';
@@ -16,6 +16,26 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class Store {
   constructor(readonly db: DB) {}
+
+  private netKey?: string;
+  /**
+   * Remember that an account used an internet connection, for spotting one person playing two accounts against
+   * each other. Only a keyed hash is stored, never the address, and entries older than 30 days are dropped.
+   */
+  noteNetwork(userId: number, ip: string | undefined) {
+    if (!ip) return;
+    if (!this.netKey) {
+      const row = this.db.prepare("SELECT value FROM meta WHERE key = 'net_key'").get() as { value: string } | undefined;
+      this.netKey = row?.value ?? randomBytes(32).toString('hex');
+      if (!row) this.db.prepare("INSERT INTO meta (key, value) VALUES ('net_key', ?)").run(this.netKey);
+    }
+    // IPv6 homes get a whole block of addresses: use the first half, which identifies the connection.
+    const addr = ip.replace(/^::ffff:/, ''), base = addr.includes(':') ? addr.split(':').slice(0, 4).join(':') : addr;
+    const net = createHmac('sha256', this.netKey).update(base).digest('hex').slice(0, 24), now = Date.now();
+    this.db.prepare(`INSERT INTO user_networks (user_id, net, last_seen) VALUES (?, ?, ?)
+      ON CONFLICT (user_id, net) DO UPDATE SET last_seen = excluded.last_seen`).run(userId, net, now);
+    this.db.prepare('DELETE FROM user_networks WHERE last_seen < ?').run(now - 30 * 864e5);
+  }
 
   async createUser(username: string, email: string, password: string): Promise<User> {
     const hash = await bcrypt.hash(password, 10);
@@ -36,6 +56,7 @@ export class Store {
     this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM friends WHERE from_id = ? OR to_id = ?').run(userId, userId);
     this.db.prepare("UPDATE feedback SET device = NULL WHERE user_id = ?").run(userId);
+    this.db.prepare('DELETE FROM user_networks WHERE user_id = ?').run(userId);
   }
   async checkLogin(login: string, password: string): Promise<User | null> {
     const row = this.db.prepare('SELECT * FROM users WHERE username = ? OR email = ?').get(login, login.toLowerCase()) as (User & { pass_hash: string }) | undefined;
@@ -49,6 +70,26 @@ export class Store {
     return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE username = ?').get(name) as User | undefined) ?? null;
   }
   setBanned(id: number, banned: boolean) { this.db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, id); }
+  /**
+   * A player was suspended for cheating: give back the rating points their opponents lost to them in the last
+   * 30 days (each game once). Returns how many opponents got points back.
+   */
+  refundVictims(cheaterId: number, now = Date.now()): number {
+    const games = this.db.prepare(`SELECT id, white_id, black_id, perf, result, white_diff, black_diff FROM games
+      WHERE rated = 1 AND refunded = 0 AND ended_at > ? AND (white_id = ? OR black_id = ?) AND result IN ('1-0', '0-1', '1/2-1/2')`)
+      .all(now - 30 * 864e5, cheaterId, cheaterId) as { id: string; white_id: number; black_id: number; perf: Perf; result: string; white_diff: number; black_diff: number }[];
+    const helped = new Set<number>();
+    for (const g of games) {
+      const victimIsWhite = g.black_id === cheaterId, victim = victimIsWhite ? g.white_id : g.black_id, lost = victimIsWhite ? g.white_diff : g.black_diff;
+      if (lost < 0) {
+        const r = this.rating(victim, g.perf);
+        this.saveRating(victim, g.perf, { rating: r.rating - lost, rd: r.rd, vol: r.vol }, r.games, Math.max(r.peak, r.rating - lost));
+        helped.add(victim);
+      }
+      this.db.prepare('UPDATE games SET refunded = 1 WHERE id = ?').run(g.id);
+    }
+    return helped.size;
+  }
 
   createSession(userId: number): string {
     const token = randomBytes(32).toString('base64url');

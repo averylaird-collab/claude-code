@@ -2,6 +2,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { evidence, moveFacts, type Evidence, type Line } from './fairplay.ts';
 
 export interface SideStats { movesAnalyzed: number; acpl: number; top1Rate: number }
 export interface Verdict { flagged: boolean; reason: string }
@@ -69,6 +70,28 @@ export class Engine {
     this.chain = job.catch(() => {});
     return job;
   }
+  /** The top `multipv` moves with scores (centipawns, side to move), best first. */
+  topMoves(moves: string[], o: { depth: number; multipv: number; skill?: number }): Promise<{ uci: string; cp: number }[]> {
+    const job = this.chain.then(async () => {
+      this.lines = [];
+      this.send(`setoption name MultiPV value ${o.multipv}`);
+      this.send(`setoption name Skill Level value ${o.skill ?? 20}`);
+      this.send(`position startpos${moves.length ? ' moves ' + moves.join(' ') : ''}`);
+      this.send(`go depth ${o.depth}`);
+      await this.until(l => l.startsWith('bestmove'));
+      this.send('setoption name MultiPV value 1');
+      const byRank = new Map<number, { uci: string; cp: number }>();
+      for (const l of this.lines) {
+        const m = / depth (\d+) .*?multipv (\d+) .*?score (cp|mate) (-?\d+).*? pv (\S+)/.exec(l);
+        if (!m || / (upper|lower)bound/.test(l)) continue;
+        const cp = m[3] === 'cp' ? Number(m[4]) : (Number(m[4]) > 0 ? CLAMP : -CLAMP);
+        byRank.set(Number(m[2]), { uci: m[5], cp: Math.max(-CLAMP, Math.min(CLAMP, cp)) });
+      }
+      return [...byRank.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]);
+    });
+    this.chain = job.catch(() => {});
+    return job;
+  }
   /** The move Stockfish would play at a given skill (0-20), depth and time limit, for the computer opponent. */
   bestMove(moves: string[], o: { skill: number; depth: number; movetime: number }): Promise<string | null> {
     const job = this.chain.then(async () => {
@@ -86,20 +109,24 @@ export class Engine {
   quit() { this.send('quit'); this.proc.kill(); }
 }
 
-/** Centipawn loss and engine-match rate for each side. A position's score is reused as the score after the previous move. */
-export async function analyseGame(engine: Engine, moves: string[], depth = Number(process.env.ANALYSIS_DEPTH) || 12): Promise<{ w: SideStats; b: SideStats }> {
-  const evals: { best: string; cp: number }[] = [];
-  for (let i = 0; i <= moves.length; i++) evals.push(await engine.evaluate(moves.slice(0, i), depth));
-  const acc = { w: { n: 0, loss: 0, top1: 0 }, b: { n: 0, loss: 0, top1: 0 } };
-  for (let i = OPENING_PLIES; i < moves.length; i++) {
-    const before = evals[i].cp, after = -evals[i + 1].cp; // both from the mover's point of view
-    if (Math.abs(before) >= DECIDED_CP) continue;
-    const side = i % 2 === 0 ? acc.w : acc.b;
-    side.n++; side.loss += Math.max(0, before - after);
-    if (moves[i] === evals[i].best) side.top1++;
-  }
-  const out = (s: typeof acc.w): SideStats => ({ movesAnalyzed: s.n, acpl: s.n ? s.loss / s.n : 0, top1Rate: s.n ? s.top1 / s.n : 0 });
-  return { w: out(acc.w), b: out(acc.b) };
+/**
+ * Replay a finished game through Stockfish: for every position, the top 3 moves with scores. From that come the
+ * classic numbers (average centipawn loss, engine-match rate) and the fair-play evidence (server/fairplay.ts).
+ */
+export async function analyseGame(engine: Engine, moves: string[], ratings: { w: number; b: number }, depth = Number(process.env.ANALYSIS_DEPTH) || 12):
+  Promise<Record<'w' | 'b', SideStats & { evidence: Evidence }>> {
+  const pos: Line[][] = [];
+  for (let i = 0; i <= moves.length; i++) pos.push(await engine.topMoves(moves.slice(0, i), { depth, multipv: 3 }));
+  const side = (c: 'w' | 'b') => {
+    // Classic numbers, as before: centipawns, skipping the opening and positions already won or lost.
+    let n = 0, loss = 0, top1 = 0;
+    for (let i = c === 'w' ? 0 : 1; i < moves.length; i += 2) {
+      if (i < OPENING_PLIES || !pos[i]?.length || !pos[i + 1]?.length || Math.abs(pos[i][0].cp) >= DECIDED_CP) continue;
+      n++; loss += Math.max(0, pos[i][0].cp + pos[i + 1][0].cp); if (moves[i] === pos[i][0].uci) top1++;
+    }
+    return { movesAnalyzed: n, acpl: n ? loss / n : 0, top1Rate: n ? top1 / n : 0, evidence: evidence(moveFacts(pos, moves, c), ratings[c]) };
+  };
+  return { w: side('w'), b: side('b') };
 }
 
 /** Rough average centipawn loss for a human at a given rating. A starting point to tune with real games. */

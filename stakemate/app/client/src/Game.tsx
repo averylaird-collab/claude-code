@@ -64,6 +64,17 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
     return { out, sans };
   }, [shown?.moves.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Fair play: tell the server when this page is hidden or loses focus during a rated game (it only counts on your move).
+  const reportLeave = !!g && g.status === 'started' && g.rated && (g.white.id === me.id || g.black.id === me.id);
+  useEffect(() => {
+    if (!reportLeave) return;
+    let last = 0;
+    const left = () => { const now = Date.now(); if (now - last > 2000) { last = now; live.send({ t: 'blur', gameId: id }); } };
+    const vis = () => { if (document.visibilityState === 'hidden') left(); };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('blur', left);
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('blur', left); };
+  }, [reportLeave, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (missing && !shown) return <section className="card"><h2>Game not found</h2><p className="sub">It may have been aborted before it started.</p><a href="#/play">Back to Play</a></section>;
   if (!shown) return <p className="sub">Loading game…</p>;
 
@@ -111,11 +122,11 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
       </div>
       <section className="card">
         <h2>{shown.ended ? headline : myColor ? (canMove ? 'Your move' : botThinking ? 'Stockfish is thinking' : "Opponent's move") : 'Watching'}</h2>
-        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : g?.source === 'friend' ? 'Friend challenge' : 'Rated'}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
+        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual (3 rated games a day per opponent)' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
         {playing && !g!.clockRunning && firstMoveLeft > 0 && (
           <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
         )}
-        {shown.ended && myColor && shown.result !== 'aborted' && shown.diff && (
+        {shown.ended && myColor && shown.result !== 'aborted' && shown.diff && (!g || g.rated) && (
           <div className="result"><span className="pot">{shown.diff[myColor] > 0 ? '+' : ''}{shown.diff[myColor]}</span> rating</div>
         )}
 

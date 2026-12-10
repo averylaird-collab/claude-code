@@ -28,6 +28,14 @@ export class LiveGame {
   reason?: string;
   drawOffer: Color | null = null;
   ratingDiff?: { w: number; b: number };
+  /** Rated unless it's against the computer, or these two players have already had their rated games for today. */
+  rated: boolean;
+  /** Milliseconds each move took, measured by the server (fair-play evidence). */
+  readonly times: number[] = [];
+  /** How many times each player left the game page while it was their move (reported by their browser). */
+  readonly blurs = { w: 0, b: 0 };
+  /** Who aborted the game, if a player did (or failed to make their first move). */
+  abortedBy?: number;
   private timer: unknown = null;
 
   constructor(
@@ -40,6 +48,7 @@ export class LiveGame {
     private readonly t: Timers = realTimers,
   ) {
     this.untimed = tcKey === 'none';
+    this.rated = source !== 'bot';
     this.tc = tcKey === 'none' ? { limit: 0, inc: 0, perf: 'rapid' } : TIME_CONTROLS[tcKey];
     this.clocks = { w: this.tc.limit * 1000, b: this.tc.limit * 1000 };
     this.startedAt = this.lastMoveAt = t.now();
@@ -63,7 +72,7 @@ export class LiveGame {
     const c = this.colorOf(userId);
     if (!c) return 'You are not playing in this game.';
     if (c !== this.turn) return 'It is not your turn.';
-    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return 'That move is not valid.';
+    if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return 'That move is not valid.';
     const now = this.t.now();
     if (this.clockRunning) {
       this.clocks[c] -= now - this.lastMoveAt;
@@ -74,6 +83,7 @@ export class LiveGame {
     if (!mv) return 'That move is not legal.';
     if (this.moves.length >= 2) this.clocks[c] += this.tc.inc * 1000;
     this.moves.push(mv.lan); this.sans.push(mv.san);
+    this.times.push(now - this.lastMoveAt);
     this.lastMoveAt = now;
     if (this.drawOffer && this.drawOffer !== c) this.drawOffer = null; // moving declines the opponent's offer
     if (this.chess.isCheckmate()) return this.end(c === 'w' ? '1-0' : '0-1', 'checkmate'), null;
@@ -97,6 +107,7 @@ export class LiveGame {
   abort(userId: number): string | null {
     if (!this.hasPlayer(userId) || this.status !== 'started') return 'Nothing to abort.';
     if (this.moves.length >= 2) return 'Too late to abort: resign instead.';
+    this.abortedBy = userId;
     this.end('aborted', 'aborted by a player');
     return null;
   }
@@ -129,7 +140,11 @@ export class LiveGame {
       this.timer = this.t.set(() => { if (this.status === 'started' && this.turn === side) { this.clocks[side] = 0; this.flag(side); } }, this.clocks[side] + 50);
     } else {
       const ply = this.moves.length;
-      this.timer = this.t.set(() => { if (this.status === 'started' && this.moves.length === ply) this.end('aborted', 'no first move'); }, FIRST_MOVE_MS);
+      this.timer = this.t.set(() => {
+        if (this.status !== 'started' || this.moves.length !== ply) return;
+        this.abortedBy = (this.turn === 'w' ? this.white : this.black).id;
+        this.end('aborted', 'no first move');
+      }, FIRST_MOVE_MS);
     }
   }
 
@@ -142,6 +157,12 @@ export class LiveGame {
     this.onChange(this);
   }
 
+  /** The browser reports the page was hidden; it only counts while it's that player's move in a game still going. */
+  blur(userId: number) {
+    const c = this.colorOf(userId);
+    if (c && this.status === 'started' && this.turn === c && this.moves.length >= 2 && this.blurs[c] < 1000) this.blurs[c]++;
+  }
+
   /** End a game nobody has touched in a long time (untimed computer games left open). */
   abandon() { if (this.status === 'started') this.end('aborted', 'abandoned'); }
 
@@ -150,7 +171,7 @@ export class LiveGame {
 
   view(): GameView {
     return {
-      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.source !== 'bot', source: this.source, bot: this.bot,
+      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.rated, source: this.source, bot: this.bot,
       white: this.white, black: this.black, fen: this.chess.fen(), moves: [...this.moves], sans: [...this.sans],
       clocks: { w: this.remaining('w'), b: this.remaining('b') }, clockRunning: this.clockRunning, turn: this.turn,
       serverNow: this.t.now(), status: this.status, result: this.result, reason: this.reason, drawOffer: this.drawOffer,

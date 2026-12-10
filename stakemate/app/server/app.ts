@@ -8,6 +8,7 @@ import { openDb, type DB } from './db.ts';
 import { Store, USERNAME_RE, EMAIL_RE, type User } from './store.ts';
 import { Hub } from './hub.ts';
 import { expectedAcpl } from './analysis.ts';
+import { scores } from './fairplay.ts';
 
 const COOKIE = 'sm_session';
 const prod = () => process.env.NODE_ENV === 'production';
@@ -25,7 +26,7 @@ function limiter(max: number, windowMs: number) {
   return (req: Request, res: Response, next: NextFunction) => {
     const key = req.ip || 'x', now = Date.now(), h = hits.get(key);
     if (!h || h.reset < now) hits.set(key, { n: 1, reset: now + windowMs });
-    else if (++h.n > max) return void res.status(429).json({ error: 'Too many attempts. Wait a minute and try again.' });
+    else if (++h.n > max) return void res.status(429).json({ error: 'Too many attempts. Please wait a while and try again.' });
     next();
   };
 }
@@ -44,13 +45,15 @@ export function createApp(dbFile?: string): App {
     (req as Request & { user: User }).user = u; next();
   };
   const me = (req: Request) => (req as Request & { user: User }).user;
-  const setSession = (res: Response, userId: number) => res.cookie(COOKIE, store.createSession(userId), { httpOnly: true, sameSite: 'lax', secure: prod(), maxAge: 30 * 864e5, path: '/' });
+  const setSession = (res: Response, userId: number) => (store.noteNetwork(userId, res.req.ip), res.cookie(COOKIE, store.createSession(userId), { httpOnly: true, sameSite: 'lax', secure: prod(), maxAge: 30 * 864e5, path: '/' }));
   const profile = (u: User) => ({ id: u.id, username: u.username, banned: !!u.banned, admin: isAdmin(u),
     ratings: { blitz: store.ratingView(u.id, 'blitz'), rapid: store.ratingView(u.id, 'rapid') } });
 
   // ----- accounts -----
   const authLimit = limiter(10, 60_000);
-  app.post('/api/signup', authLimit, async (req, res) => {
+  // New accounts per connection per hour: enough for friends sharing Wi-Fi, too few for a farm of second accounts.
+  const signupLimit = limiter(Number(process.env.SIGNUP_LIMIT) || 8, 60 * 60_000);
+  app.post('/api/signup', authLimit, signupLimit, async (req, res) => {
     const { username, email, password, agree } = req.body ?? {};
     if (agree !== true) return void res.status(400).json({ error: 'Please confirm you are at least 13 and agree to the Terms and Privacy Policy.' });
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return void res.status(400).json({ error: 'Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number.' });
@@ -145,8 +148,12 @@ export function createApp(dbFile?: string): App {
     // Each flagged player's record across their last 20 analysed games, so one lucky game isn't judged alone.
     const history = db.prepare(`SELECT COUNT(*) AS games, AVG(acpl) AS acpl, AVG(top1_rate) AS top1, SUM(flagged) AS flags
       FROM (SELECT a.* FROM analysis a JOIN games g ON g.id = a.game_id WHERE a.user_id = ? AND a.moves_analyzed >= 10 ORDER BY g.ended_at DESC LIMIT 20)`);
-    res.json({ flags: flags.map(f => ({ ...f, rating: f.color === 'w' ? f.white_rating : f.black_rating,
-      expectedAcpl: Math.round(expectedAcpl(Number(f.color === 'w' ? f.white_rating : f.black_rating))), history: history.get(f.user_id as number) })) });
+    res.json({ flags: flags.map(f => {
+      const recent = hub.recentEvidence(f.user_id as number);
+      return { ...f, rating: f.color === 'w' ? f.white_rating : f.black_rating, details: JSON.parse(String(f.details || '{}')),
+        expectedAcpl: Math.round(expectedAcpl(Number(f.color === 'w' ? f.white_rating : f.black_rating))), history: history.get(f.user_id as number),
+        recent: { games: recent.games, z: Math.round(scores(recent.evidence).z * 10) / 10 } };
+    }) });
   });
   app.post('/api/review/:gameId/:color', auth, admin, (req, res) => {
     const { action } = req.body ?? {};
@@ -155,8 +162,9 @@ export function createApp(dbFile?: string): App {
     if (!row) return void res.status(404).json({ error: 'Flag not found.' });
     db.prepare('UPDATE analysis SET review_status = ?, reviewed_by = ?, reviewed_at = ? WHERE game_id = ? AND color = ?')
       .run(action === 'ban' ? 'banned' : 'cleared', me(req).id, Date.now(), String(req.params.gameId), String(req.params.color));
-    if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); }
-    res.json({ ok: true });
+    let refunded = 0;
+    if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); refunded = store.refundVictims(row.user_id); }
+    res.json({ ok: true, refunded });
   });
 
   app.get('/api/feedback', auth, admin, (_req, res) => {
@@ -188,6 +196,9 @@ export function createApp(dbFile?: string): App {
     if (prod() && process.env.PUBLIC_ORIGIN && req.headers.origin !== process.env.PUBLIC_ORIGIN) return socket.destroy();
     const user = store.userForSession(readCookie(req.headers.cookie, COOKIE));
     if (!user) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
+    // Same rule as Express's 'trust proxy 1': the address added by the host's proxy, else the direct connection.
+    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',').map(x => x.trim()).filter(Boolean);
+    store.noteNetwork(user.id, prod() && fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress);
     wss.handleUpgrade(req, socket, head, ws => { wss.emit('connection', ws, req); hub.connect(user, ws); });
   });
 

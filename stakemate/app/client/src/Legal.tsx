@@ -96,9 +96,10 @@ export function Privacy() {
       <ul>
         <li><b>Account details:</b> your username, email address and password. Your password is stored only in scrambled form (a bcrypt hash), so we can't read it.</li>
         <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive.</li>
-        <li><b>Fair-play data:</b> the results of computer analysis of your rated games, such as accuracy figures, any flags, and the decisions our reviewers make.</li>
+        <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
+        <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. Codes older than 30 days are deleted.</li>
         <li><b>Feedback:</b> anything you send with the Feedback button, plus the page you were on and your browser and screen size, to help us fix problems.</li>
-        <li><b>Technical data:</b> your IP address is used briefly to limit repeated login attempts; we keep it in memory only, not in our database. Our hosting provider may keep server logs that include IP addresses for a limited time.</li>
+        <li><b>Technical data:</b> your IP address is used briefly to limit repeated login and sign-up attempts; we keep the address itself in memory only, not in our database. Our hosting provider may keep server logs that include IP addresses for a limited time.</li>
         <li><b>One cookie:</b> a login cookie that keeps you signed in. It is needed for the site to work. We don't use advertising or tracking cookies.</li>
       </ul>
       <p>Your settings (theme, board colours, pieces, sounds) are saved only in your browser on your device. They are not sent to us.</p>
@@ -123,7 +124,7 @@ export function Privacy() {
       </ul>
 
       <h2>How long we keep it</h2>
-      <p>We keep your information while your account exists. When you delete your account, we remove your username, email address, password, login sessions and friends list. Your finished games and ratings stay, shown under an anonymous name like "deleted-42", so other players' game histories stay correct. Feedback you sent is kept without your device details. During the beta, data may also be deleted when we reset the site.</p>
+      <p>We keep your information while your account exists. When you delete your account, we remove your username, email address, password, login sessions, connection codes and friends list. Your finished games and ratings stay, shown under an anonymous name like "deleted-42", so other players' game histories stay correct. Feedback you sent is kept without your device details. During the beta, data may also be deleted when we reset the site.</p>
 
       <h2>Keeping it safe</h2>
       <p>Passwords are hashed, the login cookie can't be read by scripts on the page, and the live site uses an encrypted connection (HTTPS). No system is perfectly secure, so please use a password you don't use anywhere else.</p>
@@ -163,9 +164,17 @@ export function FairPlay() {
       </ul>
 
       <h2>How we check</h2>
-      <p>After every rated game, Stakemate analyses both players' moves with the Stockfish chess engine. We look at how accurate the moves were and how often they matched the engine's first choice, compared with what is normal at that rating. We check single games and patterns across a player's recent games.</p>
-      <p>Anything unusual is sent to a person for review. <b>A computer flag alone never bans anyone.</b> Reviewers look at the games and the player's history before deciding.</p>
+      <p>After every rated game and friend challenge, Stakemate analyses both players' moves with the Stockfish chess engine. For each move we know how clear the best move was, and we compare how often you found it, and how much you gave away, with what honest players of your rating do in the same kind of position. The evidence adds up across your recent games, so occasional engine use shows up over time even when no single game looks unusual.</p>
+      <p>We also look at how long each move took, whether your game page was hidden or left while it was your move, and signs of two accounts working together (such as the same internet connection, or a run of quick, one-sided results between the same players).</p>
+      <p>Anything unusual is sent to a person for review. <b>A computer flag alone never bans anyone.</b> Reviewers look at the games and the player's history before deciding. No check is perfect, and we keep improving them.</p>
       <p>Games against the computer opponent are just for fun and aren't checked.</p>
+
+      <h2>Limits that keep games fair</h2>
+      <ul>
+        <li>Only 3 games a day against the same opponent count for rating. Further games that day are casual.</li>
+        <li>If you abort several games in a row before they start, you'll have to wait a few minutes before looking for a new game.</li>
+        <li>After a loss, matchmaking still pairs you near your best recent rating, so losing on purpose doesn't get you easier opponents.</li>
+      </ul>
 
       <h2>What happens if you break the rules</h2>
       <p>Depending on what happened, we may warn you, reset your rating, suspend your account or close it for good. Suspended players can't play games.</p>
