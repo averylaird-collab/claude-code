@@ -66,6 +66,15 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       rating INTEGER NOT NULL, played INTEGER NOT NULL, solved INTEGER NOT NULL, streak INTEGER NOT NULL, best INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS daily_puzzle (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      solved INTEGER NOT NULL,
+      marks TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, day)
+    );
+    CREATE INDEX IF NOT EXISTS daily_by_day ON daily_puzzle(day);
     CREATE TABLE IF NOT EXISTS puzzle_attempts (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       puzzle_id TEXT NOT NULL,

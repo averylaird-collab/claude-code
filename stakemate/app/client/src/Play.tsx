@@ -5,6 +5,8 @@ import { api, type Me, type Profile } from './api.ts';
 import { useLive } from './live.tsx';
 import { Challenges } from './Friends.tsx';
 import { InstallCard } from './Install.tsx';
+import { MiniBoard } from './Board.tsx';
+import { Chess } from 'chess.js';
 import { SuspensionCard } from './Suspension.tsx';
 import { Arrow, Bolt, Check, Hourglass, Pawn, Scale, Shield, Timer, Trend } from './Icons.tsx';
 
@@ -145,6 +147,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
 
         <aside className="stack">
           {!me.guest && <Challenges me={me} />}
+          <DailyCard />
           {me.guest ? (
           <section className="card guest-card">
             <h2>Playing as a guest</h2>
@@ -236,5 +239,30 @@ export function QueueBar() {
       <span className="sub">We'll take you to the board when it starts.</span>
       <button type="button" className="linkbtn" onClick={() => live.send({ t: 'unqueue' })}>Stop looking</button>
     </div>
+  );
+}
+
+/** The daily puzzle on the Play page: today's position, your streak, and whether you've done it yet. */
+function DailyCard() {
+  const [d, setD] = useState<{ number: number; puzzle: [string, string, string, number, string]; streak: number; mine: { solved: boolean; marks: string } | null; stats: { solved: number } } | null>(null);
+  useEffect(() => { api<typeof d>('/daily').then(setD).catch(() => {}); }, []);
+  if (!d) return null;
+  // The position the player has to solve: after the opponent's first move.
+  let fen = d.puzzle[1];
+  try { const c = new Chess(fen), m = d.puzzle[2].split(' ')[0]; c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); fen = c.fen(); } catch { /* show the start */ }
+  const toMove = fen.split(' ')[1] === 'w' ? 'White' : 'Black';
+  return (
+    <a className="card daily-card" href="#/daily">
+      <div className="daily-board"><MiniBoard fen={fen} /></div>
+      <div>
+        <p className="eyebrow">Daily puzzle #{d.number}</p>
+        <h2>{d.mine ? (d.mine.solved ? 'Solved today' : 'Done for today') : `${toMove} to play`}</h2>
+        <p className="sub">
+          {d.streak > 0 ? <>🔥 {d.streak}-day streak{d.mine ? '' : '. Keep it going.'}</> : d.mine ? 'A new one at midnight.' : 'Same puzzle for everyone today.'}
+          {d.stats.solved > 0 && <> · {d.stats.solved} solved</>}
+        </p>
+        <span className={'btnlink' + (d.mine ? '' : ' primary')}>{d.mine ? 'See your result' : 'Solve it'}</span>
+      </div>
+    </a>
   );
 }

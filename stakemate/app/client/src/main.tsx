@@ -26,7 +26,7 @@ import { Terms, Privacy, FairPlay, Footer } from './Legal.tsx';
 
 const LEGAL: Record<string, () => ReactElement> = { terms: Terms, privacy: Privacy, 'fair-play': FairPlay };
 
-// Hash routes: #/play, #/game/<id>, #/friends, #/u/<name>, #/settings, #/review, #/feedback, and the public #/terms, #/privacy, #/fair-play
+// Hash routes: #/play, #/game/<id>, #/puzzles, #/daily, #/friends, #/u/<name>, #/settings, #/review, #/feedback, and the public #/terms, #/privacy, #/fair-play
 import { go } from './nav.ts';
 function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -41,7 +41,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
   const refreshMe = () => api<Me>('/me').then(setMe).catch(() => {});
   const incoming = live.challenges.filter(c => c.to.id === me.id).length;
   const nav = (p: string, label: string, badge = 0) => (
-    <a href={'#/' + p} aria-current={page === p || (!page && p === 'play') ? 'page' : undefined}>{label}{badge > 0 && <span className="pill open" style={{ marginLeft: 6 }}>{badge}</span>}</a>
+    <a href={'#/' + p} aria-current={page === p || (!page && p === 'play') || (p === 'puzzles' && page === 'daily') ? 'page' : undefined}>{label}{badge > 0 && <span className="pill open" style={{ marginLeft: 6 }}>{badge}</span>}</a>
   );
   const inGame = page === 'game' && !!arg && live.activeGameId === arg;
   return (
@@ -66,7 +66,8 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
       {page !== 'play' && page !== '' && <QueueBar />}
       <main>
         {page === 'game' && arg ? <GamePage id={arg} me={me} onEnd={refreshMe} />
-          : page === 'puzzles' ? <PuzzlesPage />
+          : page === 'puzzles' ? <PuzzlesPage key="puzzles" />
+          : page === 'daily' ? <PuzzlesPage key="daily" daily />
           : page === 'join' ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/play'; }} />
           : page === 'friends' ? (me.guest ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/friends'; }} /> : <FriendsPage me={me} />)
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />

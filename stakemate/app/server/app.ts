@@ -8,6 +8,7 @@ import { openDb, type DB } from './db.ts';
 import { Store, USERNAME_RE, EMAIL_RE, APPEAL_DAYS, RESET_MINUTES, type User } from './store.ts';
 import { sendMail, resetEmail, publicUrl } from './mail.ts';
 import { Puzzles } from './puzzles.ts';
+import { Daily } from './daily.ts';
 import { Hub } from './hub.ts';
 import { expectedAcpl } from './analysis.ts';
 import { scores } from './fairplay.ts';
@@ -163,6 +164,16 @@ export function createApp(dbFile?: string): App {
     const r = typeof id === 'string' && typeof won === 'boolean' ? puzzles.result(me(req).id, id, won) : null;
     if (!r) return void res.status(400).json({ error: 'Unknown puzzle.' });
     res.json(r);
+  });
+  // ----- the daily puzzle -----
+  const daily = new Daily(db);
+  app.get('/api/daily', auth, (req, res) => res.json(daily.view(me(req).id)));
+  app.post('/api/daily', auth, limiter(20, 60_000), (req, res) => {
+    const { day, solved, marks } = req.body ?? {};
+    const r = typeof day === 'string' && typeof solved === 'boolean' && typeof marks === 'string' ? daily.submit(me(req).id, day, solved, marks) : 'bad';
+    if (r === 'stale') return void res.status(409).json({ error: "A new daily puzzle has started. Here's today's." });
+    if (r === 'bad') return void res.status(400).json({ error: 'That result doesn\'t fit the puzzle.' });
+    res.json(daily.view(me(req).id));
   });
   app.post('/api/puzzles/import', auth, limiter(5, 60_000), (req, res) => {
     puzzles.importLocal(me(req).id, req.body ?? {});
