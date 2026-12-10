@@ -108,6 +108,23 @@ export function createApp(dbFile?: string): App {
   app.post('/api/friends/:id/accept', auth, (req, res) => res.json({ ok: store.acceptFriend(me(req).id, Number(req.params.id)) }));
   app.delete('/api/friends/:id', auth, (req, res) => { store.removeFriend(me(req).id, Number(req.params.id)); res.json({ ok: true }); });
 
+  // ----- site stats for the lobby -----
+  app.get('/api/stats', auth, (_req, res) => res.json(hub.stats()));
+
+  // ----- tester feedback -----
+  const KINDS = ['bug', 'idea', 'confusing', 'other'];
+  app.post('/api/feedback', auth, limiter(10, 60_000), (req, res) => {
+    const { kind, message, page, device } = req.body ?? {};
+    if (!KINDS.includes(kind)) return void res.status(400).json({ error: 'Pick what kind of feedback this is.' });
+    if (typeof message !== 'string' || !message.trim() || message.length > 2000) return void res.status(400).json({ error: 'Write a message (up to 2,000 characters).' });
+    const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
+    db.prepare('INSERT INTO feedback (user_id, kind, message, page, device, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(me(req).id, kind, message.trim(), clip(page, 200), clip(device, 300), Date.now());
+    // Also written to the server log, so it survives on hosts that wipe the database (Render's free plan).
+    console.log(`FEEDBACK [${kind}] from ${me(req).username} on ${clip(page, 200) ?? '?'}: ${message.trim().replace(/\s+/g, ' ')}`);
+    res.json({ ok: true });
+  });
+
   // ----- fair-play review (admins only) -----
   const admin = (req: Request, res: Response, next: NextFunction) => (isAdmin(me(req)) ? next() : void res.status(403).json({ error: 'Reviewers only.' }));
   app.get('/api/review', auth, admin, (_req, res) => {
@@ -129,6 +146,14 @@ export function createApp(dbFile?: string): App {
     db.prepare('UPDATE analysis SET review_status = ?, reviewed_by = ?, reviewed_at = ? WHERE game_id = ? AND color = ?')
       .run(action === 'ban' ? 'banned' : 'cleared', me(req).id, Date.now(), String(req.params.gameId), String(req.params.color));
     if (action === 'ban') { store.setBanned(row.user_id, true); hub.queue.leave(row.user_id); }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/feedback', auth, admin, (_req, res) => {
+    res.json({ feedback: db.prepare(`SELECT f.*, u.username FROM feedback f JOIN users u ON u.id = f.user_id ORDER BY f.done, f.created_at DESC LIMIT 500`).all() });
+  });
+  app.post('/api/feedback/:id/done', auth, admin, (req, res) => {
+    db.prepare('UPDATE feedback SET done = ? WHERE id = ?').run(req.body?.done === false ? 0 : 1, Number(req.params.id));
     res.json({ ok: true });
   });
 

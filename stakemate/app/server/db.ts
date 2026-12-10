@@ -61,6 +61,16 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (from_id, to_id)
     );
+    CREATE TABLE IF NOT EXISTS feedback (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      kind TEXT NOT NULL,
+      message TEXT NOT NULL,
+      page TEXT,
+      device TEXT,
+      created_at INTEGER NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0
+    );
   `);
   return db;
 }

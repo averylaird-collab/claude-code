@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Me } from './api.ts';
+import { Logo } from './Icons.tsx';
 
 export function Auth({ onIn }: { onIn(m: Me): void }) {
   const [mode, setMode] = useState<'login' | 'signup'>('signup');
@@ -14,9 +15,11 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
   };
   return (
     <main>
-      <div className="card auth">
+      <div className="auth">
+      <div className="brand"><Logo />Stakemate</div>
+      <div className="card">
         <h2>{mode === 'signup' ? 'Join Stakemate' : 'Welcome back'}</h2>
-        <p className="sub">Play rated chess against players at your level. Free during the beta.</p>
+        <p className="sub">Rated chess against players at your level. Free during the beta.</p>
         <form onSubmit={submit}>
           {mode === 'signup' ? (
             <>
@@ -34,6 +37,7 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
             {mode === 'signup' ? 'Log in' : 'Create an account'}
           </button>
         </p>
+      </div>
       </div>
     </main>
   );

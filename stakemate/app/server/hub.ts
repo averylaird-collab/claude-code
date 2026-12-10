@@ -73,6 +73,11 @@ export class Hub {
       }
     });
   }
+  /** Counts for the lobby: players online, games being played, players searching. */
+  stats() {
+    let playing = 0; for (const g of this.games.values()) if (g.status === 'started') playing++;
+    return { online: this.sockets.size, playing, searching: this.queue.all().length };
+  }
   isOnline(userId: number) { return (this.sockets.get(userId)?.size ?? 0) > 0; }
   activeGame(userId: number) { for (const g of this.games.values()) if (g.status === 'started' && g.hasPlayer(userId)) return g; return null; }
 
