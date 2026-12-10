@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TIME_CONTROLS, type TimeControl } from '../../shared/protocol.ts';
+import { TIME_CONTROLS, BOT_LEVELS, type TimeControl, type GameClock, type Color } from '../../shared/protocol.ts';
 import { api, type Me, type Profile } from './api.ts';
 import { useLive } from './live.tsx';
 import { Challenges } from './Friends.tsx';
@@ -14,6 +14,51 @@ const TC_INFO: Record<TimeControl, { name: string; detail: string; Icon: typeof 
 const fmtWait = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 interface Stats { online: number; playing: number; searching: number }
+const LEVEL_NAME = (n: number) => n <= 2 ? 'Just learning' : n <= 4 ? 'Casual' : n <= 6 ? 'Club player' : n <= 8 ? 'Strong' : n === 9 ? 'Very strong' : 'Full strength';
+const stored = <T extends string>(key: string, ok: readonly T[], fallback: T): T => { const v = localStorage.getItem(key) as T | null; return v && ok.includes(v) ? v : fallback; };
+
+function ComputerCard({ disabled }: { disabled: string | null }) {
+  const live = useLive();
+  const [level, setLevel] = useState(() => Math.min(BOT_LEVELS, Math.max(1, Number(localStorage.getItem('sm.botLevel')) || 3)));
+  const [color, setColor] = useState<Color | 'random'>(() => stored('sm.botColor', ['w', 'random', 'b'] as const, 'random'));
+  const [clock, setClock] = useState<GameClock>(() => stored('sm.botClock', ['none', '3+2', '5+0', '10+0'] as const, 'none'));
+  const save = (k: string, v: string | number) => localStorage.setItem(k, String(v));
+  return (
+    <section className="card">
+      <h2>Play the computer</h2>
+      <p className="sub">Stockfish at ten levels, just for fun. These games don't change your rating.</p>
+      <p className="eyebrow">Level {level} · {LEVEL_NAME(level)}</p>
+      <div className="levels" role="group" aria-label="Computer level">
+        {Array.from({ length: BOT_LEVELS }, (_, i) => i + 1).map(n => (
+          <button key={n} type="button" aria-pressed={level === n} aria-label={`Level ${n}`} onClick={() => { setLevel(n); save('sm.botLevel', n); }}>{n}</button>
+        ))}
+      </div>
+      <div className="opts">
+        <div>
+          <p className="eyebrow">You play</p>
+          <div className="seg" role="group" aria-label="Your color">
+            {([['w', 'White'], ['random', 'Random'], ['b', 'Black']] as const).map(([v, label]) => (
+              <button key={v} type="button" aria-pressed={color === v} onClick={() => { setColor(v); save('sm.botColor', v); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="eyebrow">Clock</p>
+          <div className="seg" role="group" aria-label="Clock">
+            {(['none', '3+2', '5+0', '10+0'] as const).map(v => (
+              <button key={v} type="button" aria-pressed={clock === v} onClick={() => { setClock(v); save('sm.botClock', v); }}>{v === 'none' ? 'No clock' : v}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="go">
+        <button type="button" disabled={!live.connected || !!disabled} onClick={() => live.send({ t: 'bot', level, tc: clock, color })}>
+          Play level {level} <Arrow />
+        </button>
+      </div>
+    </section>
+  );
+}
 
 export function Play({ me }: { me: Me }) {
   const live = useLive();
@@ -48,6 +93,7 @@ export function Play({ me }: { me: Me }) {
       </header>
 
       <div className="grid">
+        <div className="stack">
         <section className="card">
           <h2>Choose your clock</h2>
           <p className="sub">You'll be paired with a player close to your rating.</p>
@@ -71,6 +117,8 @@ export function Play({ me }: { me: Me }) {
             <p>{blocked ?? <>Matched within ±50 of your {perf} rating of <b>{r.rating}</b>, widening slowly if needed.</>}</p>
           </div>
         </section>
+        <ComputerCard disabled={blocked} />
+        </div>
 
         <aside className="stack">
           <Challenges me={me} />

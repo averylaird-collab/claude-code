@@ -30,3 +30,16 @@ test('a broken Stockfish fails with an error instead of hanging', async () => {
   const missing = new Engine('/nonexistent/stockfish');
   await assert.rejects(missing.init());
 });
+
+test('computer opponent plays a legal move at every level', async () => {
+  const { Bot } = await import('../server/bot.ts');
+  const bot = new Bot();
+  try {
+    const moves = ['e2e4', 'e7e5', 'g1f3'];
+    for (let level = 1; level <= 10; level++) {
+      const uci = await bot.move(moves, level);
+      const c = new Chess(); for (const m of moves) c.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
+      assert.ok(uci && c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }), `level ${level} played ${uci}`);
+    }
+  } finally { bot.quit(); }
+});

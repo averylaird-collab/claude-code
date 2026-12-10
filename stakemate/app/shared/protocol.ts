@@ -10,16 +10,20 @@ export const TIME_CONTROLS = {
 } as const satisfies Record<string, { limit: number; inc: number; perf: Perf }>;
 export type TimeControl = keyof typeof TIME_CONTROLS;
 export const isTimeControl = (v: unknown): v is TimeControl => typeof v === 'string' && v in TIME_CONTROLS;
+/** A game's clock: one of the time controls, or 'none' (only for games against the computer). */
+export type GameClock = TimeControl | 'none';
+export const BOT_LEVELS = 10;
 
 export interface RatingView { rating: number; rd: number; games: number; provisional: boolean }
 export interface PlayerView { id: number; name: string; rating: number; provisional: boolean }
 
 export interface GameView {
   id: string;
-  tc: TimeControl;
+  tc: GameClock;
   perf: Perf;
   rated: boolean;
-  source: 'queue' | 'friend';
+  source: 'queue' | 'friend' | 'bot';
+  bot?: { level: number; color: Color }; // set for games against the computer
   white: PlayerView;
   black: PlayerView;
   fen: string;
@@ -41,6 +45,7 @@ export interface ChallengeView { id: string; from: { id: number; name: string };
 
 export type ClientMsg =
   | { t: 'queue'; tc: TimeControl }
+  | { t: 'bot'; level: number; tc: GameClock; color: Color | 'random' }
   | { t: 'unqueue' }
   | { t: 'move'; gameId: string; uci: string }
   | { t: 'resign'; gameId: string }

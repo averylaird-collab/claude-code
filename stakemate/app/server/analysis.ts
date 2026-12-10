@@ -69,6 +69,20 @@ export class Engine {
     this.chain = job.catch(() => {});
     return job;
   }
+  /** The move Stockfish would play at a given skill (0-20), depth and time limit, for the computer opponent. */
+  bestMove(moves: string[], o: { skill: number; depth: number; movetime: number }): Promise<string | null> {
+    const job = this.chain.then(async () => {
+      this.lines = [];
+      this.send(`setoption name Skill Level value ${o.skill}`);
+      this.send(`position startpos${moves.length ? ' moves ' + moves.join(' ') : ''}`);
+      this.send(`go depth ${o.depth} movetime ${o.movetime}`);
+      await this.until(l => l.startsWith('bestmove'), o.movetime + 15_000);
+      const best = this.lines.find(l => l.startsWith('bestmove'))?.split(' ')[1];
+      return best && best !== '(none)' ? best : null;
+    });
+    this.chain = job.catch(() => {});
+    return job;
+  }
   quit() { this.send('quit'); this.proc.kill(); }
 }
 

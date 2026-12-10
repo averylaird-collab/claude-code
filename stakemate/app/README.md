@@ -49,6 +49,7 @@ Any host that runs a Docker container with a disk attached works (for example Fl
 - `server/glicko.ts`: Glicko-2 ratings, the system Lichess uses. A `?` after a rating means it is still settling.
 - `server/analysis.ts`: after each game Stockfish measures each side's average centipawn loss and how often they played the engine's top move, skipping the opening and already-decided positions. `server/hub.ts` flags a game, or a pattern across a player's last 20 games, for human review. A flag never bans anyone by itself.
 - `client/`: the React web app (Play, game board, Friends, Profile, Fair play review, Feedback).
+- `server/bot.ts`: the computer opponent. Stockfish at ten levels (skill level, search depth and time limit rise with the level; levels 1 to 5 also mix in random moves so beginners can win). Computer games are never rated or saved, can be played with no clock, and use their own Stockfish process so they don't slow down fair-play checks.
 - **Feedback:** every page has a Feedback button. Admins read messages on the Feedback page; each one is also written to the server log as a line starting `FEEDBACK`, so nothing is lost on hosts that wipe the database (such as Render's free plan).
 - **Home screen:** the site has an app manifest and icons, so phones can add it to the home screen and open it full screen.
 

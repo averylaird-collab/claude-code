@@ -1,7 +1,7 @@
 // One live game. The server is the only authority on moves, clocks and results.
 import { Chess } from 'chess.js';
 import { randomBytes } from 'node:crypto';
-import { TIME_CONTROLS, type Color, type GameView, type PlayerView, type TimeControl } from '../shared/protocol.ts';
+import { TIME_CONTROLS, type GameClock, type Color, type GameView, type PlayerView, type TimeControl } from '../shared/protocol.ts';
 
 export const FIRST_MOVE_MS = 30_000; // each side must make its first move within 30 s or the game is aborted
 
@@ -15,7 +15,11 @@ export class LiveGame {
   readonly chess = new Chess();
   readonly moves: string[] = [];
   readonly sans: string[] = [];
-  readonly tc: (typeof TIME_CONTROLS)[TimeControl];
+  readonly tc: { limit: number; inc: number; perf: 'blitz' | 'rapid' };
+  /** No clock at all (games against the computer only). */
+  readonly untimed: boolean;
+  /** Set for games against the computer: its level and which side it plays. */
+  bot?: { level: number; color: Color };
   readonly startedAt: number;
   clocks: { w: number; b: number };
   lastMoveAt: number;
@@ -27,15 +31,16 @@ export class LiveGame {
   private timer: unknown = null;
 
   constructor(
-    readonly tcKey: TimeControl,
+    readonly tcKey: GameClock,
     readonly white: Seat,
     readonly black: Seat,
-    readonly source: 'queue' | 'friend',
+    readonly source: 'queue' | 'friend' | 'bot',
     private readonly onChange: (g: LiveGame) => void,
     private readonly onEnd: (g: LiveGame) => void,
     private readonly t: Timers = realTimers,
   ) {
-    this.tc = TIME_CONTROLS[tcKey];
+    this.untimed = tcKey === 'none';
+    this.tc = tcKey === 'none' ? { limit: 0, inc: 0, perf: 'rapid' } : TIME_CONTROLS[tcKey];
     this.clocks = { w: this.tc.limit * 1000, b: this.tc.limit * 1000 };
     this.startedAt = this.lastMoveAt = t.now();
     this.schedule();
@@ -43,7 +48,7 @@ export class LiveGame {
 
   get turn(): Color { return this.chess.turn(); }
   /** Clocks only start once both players have made their first move, as on Lichess. */
-  get clockRunning() { return this.status === 'started' && this.moves.length >= 2; }
+  get clockRunning() { return !this.untimed && this.status === 'started' && this.moves.length >= 2; }
   colorOf(userId: number): Color | null { return userId === this.white.id ? 'w' : userId === this.black.id ? 'b' : null; }
   hasPlayer(userId: number) { return this.colorOf(userId) !== null; }
 
@@ -118,7 +123,7 @@ export class LiveGame {
   private schedule() {
     if (this.timer) this.t.clear(this.timer);
     this.timer = null;
-    if (this.status !== 'started') return;
+    if (this.status !== 'started' || this.untimed) return;
     if (this.clockRunning) {
       const side = this.turn;
       this.timer = this.t.set(() => { if (this.status === 'started' && this.turn === side) { this.clocks[side] = 0; this.flag(side); } }, this.clocks[side] + 50);
@@ -137,17 +142,20 @@ export class LiveGame {
     this.onChange(this);
   }
 
+  /** End a game nobody has touched in a long time (untimed computer games left open). */
+  abandon() { if (this.status === 'started') this.end('aborted', 'abandoned'); }
+
   /** Stop the clock timer without ending the game (server shutdown). */
   dispose() { if (this.timer) this.t.clear(this.timer); this.timer = null; }
 
   view(): GameView {
     return {
-      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: true, source: this.source,
+      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.source !== 'bot', source: this.source, bot: this.bot,
       white: this.white, black: this.black, fen: this.chess.fen(), moves: [...this.moves], sans: [...this.sans],
       clocks: { w: this.remaining('w'), b: this.remaining('b') }, clockRunning: this.clockRunning, turn: this.turn,
       serverNow: this.t.now(), status: this.status, result: this.result, reason: this.reason, drawOffer: this.drawOffer,
       ratingDiff: this.ratingDiff,
-      firstMoveDeadline: this.status === 'started' && !this.clockRunning ? this.lastMoveAt + FIRST_MOVE_MS : undefined,
+      firstMoveDeadline: this.status === 'started' && !this.untimed && !this.clockRunning ? this.lastMoveAt + FIRST_MOVE_MS : undefined,
     };
   }
 }

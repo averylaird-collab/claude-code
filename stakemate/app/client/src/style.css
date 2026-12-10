@@ -237,3 +237,15 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .tc:hover:not(:disabled):not([aria-pressed=true]){border-color:var(--line2)}
 .auth .sub,.dlg .sub{text-wrap:balance}
 @media(max-width:640px){.top nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}.top nav::-webkit-scrollbar{display:none}nav a{flex:1 0 auto}}
+/* play the computer */
+.levels{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-bottom:20px}
+@media(max-width:560px){.levels{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.levels button{min-height:46px;padding:0;font:400 22px/1 var(--serif);background:var(--raise);border-color:var(--line)}
+.levels button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--onBtn)}
+.opts{display:flex;flex-wrap:wrap;gap:4px 24px}
+.opts .seg{margin-bottom:4px}
+.go button:not(.primary){border-color:var(--ink)}
+.clock.thinking{font-size:14px;font-weight:600;color:var(--soft);min-width:0}
+@media(prefers-reduced-motion:no-preference){.clock.thinking{animation:pulse 1.4s ease-in-out infinite}}
+@keyframes pulse{50%{opacity:.45}}
+.pbar .nm .tag{margin-left:8px}

@@ -3,15 +3,17 @@ import { randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { LiveGame, realTimers, type Timers } from './game.ts';
 import { MatchQueue, bandFor } from './matchmaking.ts';
+import { Bot, LEVELS } from './bot.ts';
 import { update, matchRating, PROVISIONAL_RD } from './glicko.ts';
 import type { Store, User } from './store.ts';
 import { Engine, analyseGame, enginePath, screen } from './analysis.ts';
-import { TIME_CONTROLS, isTimeControl, type ChallengeView, type ClientMsg, type ServerMsg, type TimeControl } from '../shared/protocol.ts';
+import { TIME_CONTROLS, BOT_LEVELS, isTimeControl, type ChallengeView, type ClientMsg, type Color, type ServerMsg, type TimeControl } from '../shared/protocol.ts';
 
 const CHALLENGE_MS = 60_000;
 
 interface Challenge extends ChallengeView { timer: NodeJS.Timeout }
 
+const BOT_IDLE_MS = 2 * 60 * 60_000; // untimed computer games untouched this long are closed
 const PATTERN_MIN_MOVES = 40; // need at least this many judged moves across games before a pattern can flag
 
 export class Hub {
@@ -21,6 +23,8 @@ export class Hub {
   private watchers = new Map<string, Set<WebSocket>>(); // gameId -> sockets watching
   private challenges = new Map<string, Challenge>();
   private analysisQueue: string[] = [];
+  private bot = new Bot();
+  private thinking = new Set<string>(); // computer games where the computer is choosing a move
   private engine: Engine | null = null;
   private analysing = false;
   private pairTimer: NodeJS.Timeout;
@@ -37,7 +41,7 @@ export class Hub {
     this.closed = true; clearInterval(this.pairTimer); this.analysisQueue.length = 0;
     for (const c of this.challenges.values()) clearTimeout(c.timer);
     for (const g of this.games.values()) g.dispose();
-    await this.analysisIdle(); this.engine?.quit();
+    await this.analysisIdle(); this.engine?.quit(); this.bot.quit();
   }
 
   // ---------- connections ----------
@@ -89,10 +93,12 @@ export class Hub {
   handle(user: User, ws: WebSocket, m: ClientMsg): string | null {
     switch (m.t) {
       case 'queue': return this.joinQueue(user, m.tc);
+      case 'bot': return this.startBotGame(user, m.level, m.tc, m.color);
       case 'unqueue': this.queue.leave(user.id); this.toUser(user.id, { t: 'queue', status: 'idle' }); return null;
       case 'move': case 'resign': case 'draw': case 'abort': {
         const g = this.games.get(m.gameId);
         if (!g) return 'That game has ended.';
+        if (m.t === 'draw' && g.bot) return "The computer doesn't take draws. Play on, or resign.";
         return m.t === 'move' ? g.move(user.id, m.uci) : m.t === 'resign' ? g.resign(user.id) : m.t === 'draw' ? g.draw(user.id) : g.abort(user.id);
       }
       case 'watch': { const g = this.games.get(m.gameId); if (g) { this.watch(ws, g.id); this.send(ws, { t: 'game', game: g.view() }); } return null; }
@@ -121,6 +127,7 @@ export class Hub {
   }
   pairTick() {
     const now = this.t.now();
+    for (const g of this.games.values()) if (g.untimed && g.status === 'started' && now - g.lastMoveAt > BOT_IDLE_MS) g.abandon();
     for (const [a, b] of this.queue.pairs(now)) {
       const [w, bl] = Math.random() < 0.5 ? [a, b] : [b, a];
       this.startGame(a.tc, w.userId, bl.userId, 'queue');
@@ -179,8 +186,45 @@ export class Hub {
   }
   private broadcast(g: LiveGame) { const v = g.view(); for (const ws of this.watchers.get(g.id) ?? []) this.send(ws, { t: 'game', game: v }); }
 
+  // ---------- games against the computer ----------
+  private startBotGame(user: User, level: unknown, tc: unknown, color: unknown): string | null {
+    if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > BOT_LEVELS) return 'Pick a level from 1 to 10.';
+    if (tc !== 'none' && !isTimeControl(tc)) return 'Pick a clock.';
+    if (color !== 'w' && color !== 'b' && color !== 'random') return 'Pick a color.';
+    if (this.activeGame(user.id)) return 'Finish your current game first.';
+    this.queue.leave(user.id);
+    const mine: Color = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
+    const me = { id: user.id, name: user.username, rating: Math.round(this.store.rating(user.id, tc === 'none' ? 'rapid' : TIME_CONTROLS[tc].perf).rating), provisional: false };
+    const cpu = { id: 0, name: `Stockfish level ${level}`, rating: 0, provisional: false };
+    const [w, b] = mine === 'w' ? [me, cpu] : [cpu, me];
+    const g = new LiveGame(tc, w, b, 'bot', game => { this.broadcast(game); this.botTurn(game); }, game => this.finish(game), this.t);
+    g.bot = { level, color: mine === 'w' ? 'b' : 'w' };
+    this.games.set(g.id, g);
+    this.toUser(user.id, { t: 'queue', status: 'idle' });
+    for (const ws of this.sockets.get(user.id) ?? []) this.watch(ws, g.id);
+    this.broadcast(g);
+    this.botTurn(g);
+    return null;
+  }
+  /** If it's the computer's turn, think (with a short natural pause) and play. */
+  private async botTurn(g: LiveGame) {
+    if (!g.bot || g.status !== 'started' || g.turn !== g.bot.color || this.thinking.has(g.id) || this.closed) return;
+    this.thinking.add(g.id);
+    const ply = g.moves.length, started = Date.now();
+    try {
+      const uci = await this.bot.move(g.moves, g.bot.level);
+      const wait = LEVELS[g.bot.level - 1].minDelay - (Date.now() - started);
+      if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      if (uci && !this.closed && g.status === 'started' && g.moves.length === ply) {
+        const err = g.move(0, uci);
+        if (err) console.error('Computer move refused:', uci, err);
+      }
+    } finally { this.thinking.delete(g.id); }
+  }
+
   /** Called once when a game ends: update ratings, save the game, queue it for fair-play analysis. */
   private finish(g: LiveGame) {
+    if (g.source === 'bot') { setTimeout(() => { this.games.delete(g.id); this.watchers.delete(g.id); }, 60_000).unref(); return; }
     const perf = g.tc.perf, aborted = g.result === 'aborted';
     let diff = { w: 0, b: 0 };
     if (!aborted) {
