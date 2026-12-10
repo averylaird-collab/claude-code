@@ -8,7 +8,7 @@ export interface GameRow {
   white_rating: number; black_rating: number; white_diff: number; black_diff: number; moves?: string;
   under_review?: number; refunded?: number;
 }
-export interface Profile extends Me { online: boolean; joined: number; games: GameRow[] }
+export interface Profile extends Me { online: boolean; joined: number; games: GameRow[]; puzzles?: { rating: number; played: number; solved: number; best: number } }
 export interface Friend { id: number; name: string; online?: boolean; playing?: boolean; blitz?: number }
 export interface Friends { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }
 export interface Flag {

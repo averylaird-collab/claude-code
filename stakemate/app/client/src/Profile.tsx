@@ -46,6 +46,7 @@ export function ProfilePage({ name, me }: { name: string; me: Me }) {
         {(['blitz', 'rapid'] as const).map(k => (
           <div className="stat" key={k}><span>{k === 'blitz' ? 'Blitz' : 'Rapid'}</span><b>{p.ratings[k].rating}{p.ratings[k].provisional ? '?' : ''} <small style={{ color: 'var(--soft)', fontWeight: 500 }}>· {p.ratings[k].games} games</small></b></div>
         ))}
+        {p.puzzles && <div className="stat"><span>Puzzles</span><b>{p.puzzles.rating} <small style={{ color: 'var(--soft)', fontWeight: 500 }}>· {p.puzzles.solved} of {p.puzzles.played} solved</small></b></div>}
         <p className="note">A ? means the rating is still settling. It firms up after about 10–15 games.</p>
       </aside>
     </div>

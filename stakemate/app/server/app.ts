@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { openDb, type DB } from './db.ts';
 import { Store, USERNAME_RE, EMAIL_RE, APPEAL_DAYS, RESET_MINUTES, type User } from './store.ts';
 import { sendMail, resetEmail, publicUrl } from './mail.ts';
+import { Puzzles } from './puzzles.ts';
 import { Hub } from './hub.ts';
 import { expectedAcpl } from './analysis.ts';
 import { scores } from './fairplay.ts';
@@ -154,10 +155,25 @@ export function createApp(dbFile?: string): App {
   });
 
   // ----- profiles and games -----
+  // ----- puzzles: progress saved to the account -----
+  const puzzles = new Puzzles(db);
+  app.get('/api/puzzles/progress', auth, (req, res) => res.json(puzzles.progress(me(req).id)));
+  app.post('/api/puzzles/result', auth, limiter(120, 60_000), (req, res) => {
+    const { id, won } = req.body ?? {};
+    const r = typeof id === 'string' && typeof won === 'boolean' ? puzzles.result(me(req).id, id, won) : null;
+    if (!r) return void res.status(400).json({ error: 'Unknown puzzle.' });
+    res.json(r);
+  });
+  app.post('/api/puzzles/import', auth, limiter(5, 60_000), (req, res) => {
+    puzzles.importLocal(me(req).id, req.body ?? {});
+    res.json(puzzles.progress(me(req).id));
+  });
+
   app.get('/api/users/:name', auth, (req, res) => {
     const u = store.userByName(String(req.params.name));
     if (!u) return void res.status(404).json({ error: 'No player with that name.' });
-    res.json({ ...profile(u), admin: undefined, suspension: undefined, deleted: !!u.deleted_at, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
+    res.json({ ...profile(u), admin: undefined, suspension: undefined, deleted: !!u.deleted_at, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id),
+      puzzles: (({ rating, played, solved, best }) => ({ rating, played, solved, best }))(puzzles.progress(u.id)) });
   });
   app.get('/api/games/:id', auth, (req, res) => {
     const live = hub.games.get(String(req.params.id));

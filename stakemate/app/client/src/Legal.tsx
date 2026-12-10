@@ -101,7 +101,7 @@ export function Privacy() {
       <ul>
         <li><b>Account details:</b> your username, email address and password. Your password is stored only in scrambled form (a bcrypt hash), so we can't read it.</li>
         <li><b>Guest accounts:</b> if you play as a guest, we make up a name for you (like Guest-482913) and keep your games and a login cookie, but no email or password. Leaving the guest account ends it; a guest account with no games against people is deleted once its login expires after 30 days. Creating an account from a guest keeps its games.</li>
-        <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive.</li>
+        <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive; and your puzzle results (which puzzles you tried, whether you solved them, and your puzzle rating).</li>
         <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
         <li><b>Camera-checked matches (only if you choose one):</b> during the game, your browser sends us a small picture from your webcam and a picture of your whole screen every 10 seconds, plus a screen picture when you leave the game page. Pictures show whatever your camera and screen show, so keep private things off your screen. We also record whether your camera looked covered and whether a second monitor was connected. We don't record sound, and we don't use face recognition or create face scans or other biometric data.</li>
         <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. We also use it to spot a suspended player opening a new account. Codes older than 30 days are deleted.</li>
@@ -127,7 +127,7 @@ export function Privacy() {
 
       <h2>Who can see your information</h2>
       <ul>
-        <li><b>Other players</b> can see your username, ratings, online status, game history and the moves of your games.</li>
+        <li><b>Other players</b> can see your username, ratings (including your puzzle rating), online status, game history and the moves of your games.</li>
         <li><b>Nobody else</b> can see your email address or password, except the email service below.</li>
         <li><b>Camera pictures</b> can be seen only by Prizemate's fair-play reviewers. Your opponent can't see them, and we never publish them.</li>
         <li><b>Our hosting provider</b> (Render, in the United States) stores and processes data for us so the site can run. Fonts and chess pieces are served from our own site, not loaded from other companies.</li>

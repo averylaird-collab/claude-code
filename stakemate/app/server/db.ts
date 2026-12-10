@@ -61,6 +61,19 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (from_id, to_id)
     );
+    CREATE TABLE IF NOT EXISTS puzzle_progress (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL, played INTEGER NOT NULL, solved INTEGER NOT NULL, streak INTEGER NOT NULL, best INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS puzzle_attempts (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      puzzle_id TEXT NOT NULL,
+      won INTEGER NOT NULL,
+      rating_diff INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, puzzle_id)
+    );
     CREATE TABLE IF NOT EXISTS password_resets (
       token_hash TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

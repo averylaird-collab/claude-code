@@ -1,22 +1,25 @@
 // Puzzles: find the best move. They come from the Lichess puzzle database (CC0), picked by scripts/make-puzzles.py.
-// As in Lichess, the first move of each puzzle is the opponent's; then the player answers. Progress is saved on
-// this device.
+// As in Lichess, the first move of each puzzle is the opponent's; then the player answers. Progress (puzzle rating,
+// counts, streaks, recently seen puzzles) is saved to the account; the server keeps the score.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from './Board.tsx';
 import { play, moveSound } from './sound.ts';
 import { useLive } from './live.tsx';
+import { api } from './api.ts';
 
 type Puzzle = [id: string, fen: string, moves: string, rating: number, themes: string];
 interface Progress { rating: number; played: number; solved: number; streak: number; best: number; seen: string[] }
 
-const KEY = 'sm.puzzles';
-const START = 1200;
-const load = (): Progress => {
-  try { return { rating: START, played: 0, solved: 0, streak: 0, best: 0, seen: [], ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-  catch { return { rating: START, played: 0, solved: 0, streak: 0, best: 0, seen: [] }; }
-};
-const save = (p: Progress) => localStorage.setItem(KEY, JSON.stringify({ ...p, seen: p.seen.slice(-400) }));
+// Before puzzle progress was saved to accounts it lived in the browser under this key: it's moved over once.
+const OLD_KEY = 'sm.puzzles';
+async function loadProgress(): Promise<Progress> {
+  const server = await api<Progress>('/puzzles/progress');
+  const old = localStorage.getItem(OLD_KEY);
+  if (!old) return server;
+  localStorage.removeItem(OLD_KEY);
+  try { return server.played > 0 ? server : await api<Progress>('/puzzles/import', JSON.parse(old)); } catch { return server; }
+}
 
 let all: Promise<Puzzle[]> | null = null;
 const fetchPuzzles = () => (all ??= fetch('/puzzles.json').then(r => r.json() as Promise<Puzzle[]>).catch(e => { all = null; throw e; }));
@@ -47,7 +50,8 @@ type Status = 'loading' | 'error' | 'intro' | 'play' | 'wrong' | 'solved' | 'fai
 export function PuzzlesPage() {
   const live = useLive();
   const [list, setList] = useState<Puzzle[] | null>(null);
-  const [prog, setProg] = useState(load);
+  const [prog, setProg] = useState<Progress>({ rating: 1200, played: 0, solved: 0, streak: 0, best: 0, seen: [] });
+  const [repeat, setRepeat] = useState(false); // a puzzle tried before: doesn't count again
   const [pz, setPz] = useState<Puzzle | null>(null);
   const [step, setStep] = useState(0);          // moves of the solution played so far
   const [status, setStatus] = useState<Status>('loading');
@@ -67,23 +71,23 @@ export function PuzzlesPage() {
   const start = (l: Puzzle[], p: Progress) => {
     clearTimeout(timer.current);
     const next = pick(l, p);
-    setPz(next); setStep(0); setStatus('intro'); setMissed(false); setChange(null); setHint(false);
+    setPz(next); setStep(0); setStatus('intro'); setMissed(false); setChange(null); setHint(false); setRepeat(false);
     // The opponent's move that sets up the puzzle, after a short pause.
     timer.current = setTimeout(() => { setStep(1); setStatus('play'); play(moveSound(sanOf(next[1], next[2].split(' ')[0]))); }, 700);
   };
   useEffect(() => {
-    fetchPuzzles().then(l => { setList(l); start(l, prog); }).catch(() => setStatus('error'));
+    Promise.all([fetchPuzzles(), loadProgress()])
+      .then(([l, p]) => { setList(l); setProg(p); start(l, p); })
+      .catch(() => setStatus('error'));
     return () => clearTimeout(timer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (won: boolean) => {
     if (!pz) return;
-    const k = prog.played < 10 ? 60 : 30;
-    const expected = 1 / (1 + 10 ** ((pz[3] - prog.rating) / 400));
-    const d = Math.round(k * ((won ? 1 : 0) - expected));
-    const streak = won ? prog.streak + 1 : 0;
-    const p = { ...prog, rating: Math.max(400, prog.rating + d), played: prog.played + 1, solved: prog.solved + (won ? 1 : 0), streak, best: Math.max(prog.best, streak), seen: [...prog.seen, pz[0]] };
-    setProg(p); save(p); setChange(d);
+    const id = pz[0];
+    api<{ progress: Progress; change: number; counted: boolean }>('/puzzles/result', { id, won })
+      .then(r => { setProg(r.progress); if (r.counted) setChange(r.change); else setRepeat(true); })
+      .catch(() => setProg(p => ({ ...p, seen: [...p.seen, id] })));
   };
 
   const onMove = (uci: string) => {
@@ -150,6 +154,7 @@ export function PuzzlesPage() {
             : `You play ${side}. ${moves.length > 2 ? `${Math.ceil((moves.length - 1) / 2)} moves to find.` : 'One move to find.'}`}
         </p>
         {change !== null && <p className={'pz-change ' + (change >= 0 ? 'up' : 'down')}>{change >= 0 ? '+' : ''}{change} · your puzzle rating is {prog.rating}</p>}
+        {repeat && <p className="note">You've tried this puzzle before, so it doesn't change your rating.</p>}
         {hint && !over && nextPiece && <p className="pz-hint">Hint: move your {nextPiece}.</p>}
         <div className="row" style={{ marginTop: 14 }}>
           {over
@@ -165,7 +170,7 @@ export function PuzzlesPage() {
           <div><span>Solved</span><b>{prog.solved}<small> / {prog.played}</small></b></div>
           <div><span>Streak</span><b>{prog.streak}<small> best {prog.best}</small></b></div>
         </div>
-        <p className="note">Puzzles from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">Lichess puzzle database</a> (free to use, CC0). Your puzzle rating is saved on this device and doesn't affect your game rating.</p>
+        <p className="note">Puzzles from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">Lichess puzzle database</a> (free to use, CC0). Your puzzle rating is saved to your account and is separate from your game rating.</p>
       </section>
     </div>
   );
