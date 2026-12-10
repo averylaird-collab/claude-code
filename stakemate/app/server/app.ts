@@ -51,7 +51,8 @@ export function createApp(dbFile?: string): App {
   // ----- accounts -----
   const authLimit = limiter(10, 60_000);
   app.post('/api/signup', authLimit, async (req, res) => {
-    const { username, email, password } = req.body ?? {};
+    const { username, email, password, agree } = req.body ?? {};
+    if (agree !== true) return void res.status(400).json({ error: 'Please confirm you are at least 13 and agree to the Terms and Privacy Policy.' });
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return void res.status(400).json({ error: 'Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number.' });
     if (typeof email !== 'string' || !EMAIL_RE.test(email) || email.length > 200) return void res.status(400).json({ error: 'Enter a valid email address.' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 200) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
@@ -73,12 +74,21 @@ export function createApp(dbFile?: string): App {
     res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true });
   });
   app.get('/api/me', auth, (req, res) => res.json(profile(me(req))));
+  // Public settings the legal pages need.
+  app.get('/api/config', (_req, res) => res.json({ contactEmail: process.env.CONTACT_EMAIL || null }));
+  app.post('/api/account/delete', auth, authLimit, async (req, res) => {
+    const u = me(req);
+    if (typeof req.body?.password !== 'string' || !(await store.checkPassword(u.id, req.body.password))) return void res.status(401).json({ error: 'That password is not right.' });
+    hub.removeUser(u.id);
+    store.deleteAccount(u.id);
+    res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true });
+  });
 
   // ----- profiles and games -----
   app.get('/api/users/:name', auth, (req, res) => {
     const u = store.userByName(String(req.params.name));
     if (!u) return void res.status(404).json({ error: 'No player with that name.' });
-    res.json({ ...profile(u), admin: undefined, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
+    res.json({ ...profile(u), admin: undefined, deleted: !!u.deleted_at, online: hub.isOnline(u.id), joined: u.created_at, games: store.recentGames(u.id) });
   });
   app.get('/api/games/:id', auth, (req, res) => {
     const live = hub.games.get(String(req.params.id));
@@ -101,7 +111,7 @@ export function createApp(dbFile?: string): App {
   });
   app.post('/api/friends', auth, limiter(30, 60_000), (req, res) => {
     const target = typeof req.body?.username === 'string' ? store.userByName(req.body.username.trim()) : null;
-    if (!target) return void res.status(404).json({ error: 'No player with that username.' });
+    if (!target || target.deleted_at) return void res.status(404).json({ error: 'No player with that username.' });
     if (target.id === me(req).id) return void res.status(400).json({ error: "You can't add yourself." });
     res.json({ status: store.requestFriend(me(req).id, target.id) });
   });

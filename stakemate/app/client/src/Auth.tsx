@@ -8,7 +8,8 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setErr(''); setBusy(true);
-    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const f: Record<string, unknown> = Object.fromEntries(new FormData(e.currentTarget));
+    if (mode === 'signup') f.agree = f.agree === 'on';
     try { onIn(await api<Me>(mode === 'signup' ? '/signup' : '/login', f)); }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
@@ -28,6 +29,11 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
             </>
           ) : <label>Username or email<input name="login" autoComplete="username" required /></label>}
           <label>Password<input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 8 : 1} /></label>
+          {mode === 'signup' && (
+            <label className="agree"><input type="checkbox" name="agree" required />
+              <span>I'm at least 13 years old and I agree to the <a href="#/terms" target="_blank">Terms of Service</a> and <a href="#/privacy" target="_blank">Privacy Policy</a>.</span>
+            </label>
+          )}
           {err && <p className="err" role="alert">{err}</p>}
           <button className="primary" disabled={busy}>{mode === 'signup' ? 'Create account' : 'Log in'}</button>
         </form>

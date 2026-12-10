@@ -5,7 +5,9 @@ import type { DB } from './db.ts';
 import { START, PROVISIONAL_RD, type Glicko } from './glicko.ts';
 import type { Perf, RatingView } from '../shared/protocol.ts';
 
-export interface User { id: number; username: string; email: string; banned: number; created_at: number }
+export interface User { id: number; username: string; email: string; banned: number; created_at: number; deleted_at?: number | null }
+/** Bump when the Terms or Privacy Policy change in a way players must accept again. */
+export const TERMS_VERSION = '2026-12-10';
 export interface RatingRow extends Glicko { games: number; peak: number }
 
 const SESSION_DAYS = 30;
@@ -17,9 +19,23 @@ export class Store {
 
   async createUser(username: string, email: string, password: string): Promise<User> {
     const hash = await bcrypt.hash(password, 10);
-    const r = this.db.prepare('INSERT INTO users (username, email, pass_hash, created_at) VALUES (?, ?, ?, ?)')
-      .run(username, email.toLowerCase(), hash, Date.now());
+    const now = Date.now();
+    const r = this.db.prepare('INSERT INTO users (username, email, pass_hash, created_at, terms_version, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(username, email.toLowerCase(), hash, now, TERMS_VERSION, now);
     return this.userById(Number(r.lastInsertRowid))!;
+  }
+  /** Check a user's password (for sensitive actions like deleting the account). */
+  async checkPassword(userId: number, password: string) {
+    const row = this.db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(userId) as { pass_hash: string } | undefined;
+    return !!row && (await bcrypt.compare(password, row.pass_hash));
+  }
+  /** Delete an account: remove the name, email, password, sessions and friends. Finished games stay, shown under an anonymous name. */
+  deleteAccount(userId: number) {
+    const anon = `deleted-${userId}`;
+    this.db.prepare("UPDATE users SET username = ?, email = ?, pass_hash = '!', deleted_at = ? WHERE id = ?").run(anon, `${anon}@deleted.invalid`, Date.now(), userId);
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM friends WHERE from_id = ? OR to_id = ?').run(userId, userId);
+    this.db.prepare("UPDATE feedback SET device = NULL WHERE user_id = ?").run(userId);
   }
   async checkLogin(login: string, password: string): Promise<User | null> {
     const row = this.db.prepare('SELECT * FROM users WHERE username = ? OR email = ?').get(login, login.toLowerCase()) as (User & { pass_hash: string }) | undefined;

@@ -41,6 +41,7 @@ Any host that runs a Docker container with a disk attached works (for example Fl
 | `ANALYSIS_DEPTH` | 12 | How deep Stockfish looks at each position after a game |
 | `MAX_BAND` | 150 | Largest rating gap matchmaking will ever allow |
 | `PUBLIC_ORIGIN` | none | In production, only accept game connections from this site |
+| `CONTACT_EMAIL` | none | Email address shown on the Terms and Privacy pages. Without it, those pages point people to the Feedback button |
 
 ## How it works
 
@@ -51,7 +52,16 @@ Any host that runs a Docker container with a disk attached works (for example Fl
 - `client/`: the React web app (Play, game board, Friends, Profile, Fair play review, Feedback).
 - `server/bot.ts`: the computer opponent. Stockfish at ten levels (skill level, search depth and time limit rise with the level; levels 1 to 5 also mix in random moves so beginners can win). Computer games are never rated or saved, can be played with no clock, and use their own Stockfish process so they don't slow down fair-play checks.
 - **Feedback:** every page has a Feedback button. Admins read messages on the Feedback page; each one is also written to the server log as a line starting `FEEDBACK`, so nothing is lost on hosts that wipe the database (such as Render's free plan).
+- **Player settings** (`client/src/settings.ts`, Settings page): light, dark or automatic theme; six board colours; three piece styles; coordinates, legal-move dots, last-move highlight, slide animation, sounds, auto-queen and resign confirmation. Saved in the browser, per device.
+- **Legal pages** (`client/src/Legal.tsx`): Terms of Service, Privacy Policy and Fair Play rules, linked from every page's footer. Sign-up requires ticking "I'm at least 13 and agree to the Terms and Privacy Policy"; the server stores which terms version each player accepted. These are a plain-language first draft for the free beta and should be reviewed by a lawyer before any paid feature.
+- **Deleting an account** (Settings → Delete account, needs the password): the username, email, password, sessions and friends list are removed; finished games stay under an anonymous `deleted-N` name so opponents' histories and ratings still make sense.
 - **Home screen:** the site has an app manifest and icons, so phones can add it to the home screen and open it full screen.
+
+## Credits and licences
+
+- Chess pieces: Cburnett and Rfc1394 via Wikimedia Commons, as prepared by cm-chessboard, recoloured. CC BY-SA 3.0 (`client/public/pieces/standard.svg` stays under that licence).
+- Stockfish: GPLv3. It runs as a separate program on the server and is not shipped to browsers.
+- chess.js: BSD-2-Clause. Instrument Serif and Inter Tight fonts: SIL Open Font License, bundled with the site (no Google Fonts requests).
 
 ## Tests
 

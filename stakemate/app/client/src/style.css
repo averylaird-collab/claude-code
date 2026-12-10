@@ -252,3 +252,64 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 /* keep the board still: the player bars always reserve room for a clock, and the reconnect notice floats instead of pushing the page */
 .pbar{min-height:48px}
 .offline{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;border-radius:999px;padding:9px 18px;box-shadow:var(--shadow);white-space:nowrap}
+/* board customization */
+.board{container-type:inline-size}
+.sq .pc.svg{width:100%;height:100%;display:block}
+.board:not(.glyphs) .sq .pc.svg{filter:drop-shadow(0 1px 0 rgba(0,0,0,.12))}
+.sq .pc.anim{z-index:3;animation:slide .2s cubic-bezier(.25,.8,.35,1)}
+@keyframes slide{from{transform:translate(calc(var(--dx) * 12.5cqw),calc(var(--dy) * 12.5cqw))}}
+@media(prefers-reduced-motion:reduce){.sq .pc.anim{animation:none}}
+.sq .hint.faint{display:none}
+.promo .pc.svg{width:56px;height:56px}
+.board.mini{border-radius:10px;box-shadow:0 0 0 1px var(--line);pointer-events:none}
+.board.mini .sq{font-size:clamp(14px,3.4vw,26px)}
+/* theme override from Settings (otherwise the device setting is used) */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+/* settings */
+.gear{display:grid;place-items:center;width:38px;height:38px;border-radius:999px;color:var(--soft);border:1px solid var(--line)}
+.gear:hover,.gear.on{color:var(--ink);border-color:var(--line2)}
+.gear svg{width:18px;height:18px}
+.board-pick{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:620px){.board-pick{grid-template-columns:minmax(0,1fr)}.board-pick .preview{max-width:260px}}
+.swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.swatch{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;font-weight:500;font-size:14px;justify-content:flex-start}
+.swatch .sw{width:22px;height:22px;border-radius:6px;flex:none;background-size:50% 50%!important;box-shadow:0 0 0 1px var(--line)}
+.swatch[aria-pressed=true],.piece-pick button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.piece-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.piece-pick button{display:flex;flex-direction:column;align-items:center;gap:6px;height:auto;padding:10px 8px 12px;font-weight:500;font-size:14px}
+.pp{display:flex;gap:2px;padding:4px 6px;border-radius:8px;background:var(--light,#ece8de)}
+.pp .pc.svg{width:36px;height:36px}
+.pp.glyphs .pc{font:400 30px/36px "DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif;width:36px;text-align:center}
+.pp.glyphs .pc.w{color:#fffdf8;text-shadow:0 0 1px #1b1b1b,0 0 1px #1b1b1b,0 1px 1px #1b1b1b,1px 0 1px #1b1b1b,-1px 0 1px #1b1b1b}
+.pp.glyphs .pc.b{color:#151614}
+.toggles{display:grid}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.toggle:first-child{border-top:0;padding-top:4px}
+.toggle b{display:block;font-weight:600;font-size:15px}.toggle small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+[role=switch]{position:relative;flex:none;width:48px;min-height:0;height:28px;padding:0;border-radius:999px;background:var(--line2);border:0}
+[role=switch] i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+[role=switch][aria-checked=true]{background:var(--btn)}
+[role=switch][aria-checked=true] i{transform:translateX(20px);background:var(--onBtn)}
+[role=switch]:hover:not(:disabled){border:0}
+.theme-seg{display:flex;width:100%}.theme-seg button{flex:1}
+button.danger-fill{background:var(--negBg);border-color:var(--negBg);color:#fff}
+.auth-label{display:grid;gap:6px;font-weight:600;font-size:13px;color:var(--soft);margin-top:14px}
+/* sign-up agreement */
+.auth label.agree{display:flex;align-items:flex-start;gap:10px;font-weight:500;font-size:13px;color:var(--soft);line-height:1.45}
+.agree input{width:18px;height:18px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--btn)}
+.agree a{color:var(--ink)}
+/* legal pages + footer */
+.legal{max-width:760px;margin:0 auto}
+.legal h1{font-size:clamp(38px,5vw,54px);margin-bottom:12px}
+.legal .lead{font-size:17px;color:var(--soft);margin:0 0 8px}
+.legal h2{font-size:24px;margin:30px 0 8px}
+.legal p,.legal li{font-size:15.5px;line-height:1.65}
+.legal ul{padding-left:20px;margin:8px 0}.legal li{margin:5px 0}
+.legal ul.small li{font-size:14px;color:var(--soft)}
+.legal-nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:14px}
+.site-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;padding:28px 16px calc(84px + env(safe-area-inset-bottom));font-size:13px;color:var(--faint)}
+.site-footer a{color:var(--soft);text-decoration:none}.site-footer a:hover{color:var(--ink)}
+main+.site-footer{margin-top:-64px}
+.toggle-end{display:inline-flex;align-items:center;gap:12px;flex:none}
+.toggle-end .linkbtn{min-height:0;padding:4px 2px}

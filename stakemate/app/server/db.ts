@@ -72,5 +72,10 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       done INTEGER NOT NULL DEFAULT 0
     );
   `);
+  // Columns added after launch (SQLite has no ADD COLUMN IF NOT EXISTS).
+  const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name));
+  if (!cols.has('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
+  if (!cols.has('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
+  if (!cols.has('deleted_at')) db.exec('ALTER TABLE users ADD COLUMN deleted_at INTEGER');
   return db;
 }

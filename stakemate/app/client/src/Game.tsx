@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { GameView, GameClock, Color } from '../../shared/protocol.ts';
 import { api, type Me, type GameRow } from './api.ts';
 import { useLive } from './live.tsx';
 import { Board } from './Board.tsx';
 import { go } from './nav.ts';
+import { play } from './sound.ts';
+import { useSettings } from './settings.ts';
 
 const fmtClock = (ms: number) => {
   const s = Math.max(0, ms) / 1000;
@@ -40,6 +42,18 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
 
   const g = rec?.game;
   const ended = g ? g.status === 'ended' : !!stored;
+  const settings = useSettings();
+
+  // Sounds: a chime when a live game starts or ends, a tap or knock for each new move.
+  const heard = useRef<{ id: string; moves: number; status: string } | null>(null);
+  useEffect(() => {
+    if (!g) return;
+    const prev = heard.current;
+    heard.current = { id: g.id, moves: g.moves.length, status: g.status };
+    if (!prev || prev.id !== g.id) { if (g.status === 'started' && g.moves.length === 0) play('start'); return; }
+    if (g.moves.length > prev.moves) { const san = g.sans.at(-1) ?? ''; play(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move'); }
+    if (prev.status === 'started' && g.status === 'ended') setTimeout(() => play('end'), 150);
+  }, [g]);
   useEffect(() => { if (ended && g) onEnd(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!g || g.status !== 'started') return; const t = setInterval(() => tick(n => n + 1), 100); return () => clearInterval(t); }, [g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,7 +141,7 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
                     {offerFromOpp ? 'Accept draw' : g!.drawOffer === myColor ? 'Draw offered' : 'Offer draw'}
                   </button>
                 )}
-                <button type="button" onClick={() => setConfirm(true)}>Resign</button>
+                <button type="button" onClick={() => (settings.confirmResign ? setConfirm(true) : send('resign'))}>Resign</button>
               </>
             )}
           </div>

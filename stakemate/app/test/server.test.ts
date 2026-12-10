@@ -15,12 +15,12 @@ test('signup, matchmaking, a full game, ratings and friends', async () => {
   const port = (app.server.address() as { port: number }).port, base = `http://localhost:${port}`;
   try {
     const signup = async (username: string) => {
-      const r = await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, email: username + '@example.com', password: 'password123' }) });
+      const r = await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, email: username + '@example.com', password: 'password123', agree: true }) });
       assert.equal(r.status, 200, await r.clone().text());
       return r.headers.get('set-cookie')!.split(';')[0];
     };
     const [ca, cb] = [await signup('alice'), await signup('bob')];
-    assert.equal((await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ALICE', email: 'x@example.com', password: 'password123' }) })).status, 409);
+    assert.equal((await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ALICE', email: 'x@example.com', password: 'password123', agree: true }) })).status, 409);
     const get = (path: string, cookie: string) => fetch(base + path, { headers: { cookie } }).then(r => r.json());
     assert.equal((await get('/api/me', ca)).ratings.blitz.rating, 1500);
     assert.equal((await fetch(base + '/api/me')).status, 401);

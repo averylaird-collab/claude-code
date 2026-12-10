@@ -82,6 +82,14 @@ export class Hub {
     let playing = 0; for (const g of this.games.values()) if (g.status === 'started') playing++;
     return { online: this.sockets.size, playing, searching: this.queue.all().length };
   }
+  /** An account is being deleted: resign or abort its live game, leave the queue, cancel challenges, close its connections. */
+  removeUser(userId: number) {
+    const g = this.activeGame(userId);
+    if (g) { if (g.resign(userId)) g.abandon(); }
+    this.queue.leave(userId);
+    for (const c of [...this.challenges.values()]) if (c.from.id === userId || c.to.id === userId) this.closeChallenge(c, 'cancelled');
+    for (const ws of this.sockets.get(userId) ?? []) ws.close(4001, 'account deleted');
+  }
   isOnline(userId: number) { return (this.sockets.get(userId)?.size ?? 0) > 0; }
   activeGame(userId: number) { for (const g of this.games.values()) if (g.status === 'started' && g.hasPlayer(userId)) return g; return null; }
 

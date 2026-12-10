@@ -13,7 +13,7 @@ test('play the computer: it replies, no clock, not rated, not saved', async () =
   await new Promise<void>(r => app.server.listen(0, r));
   const port = (app.server.address() as { port: number }).port, base = `http://localhost:${port}`;
   try {
-    const r = await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'carol', email: 'carol@example.com', password: 'password123' }) });
+    const r = await fetch(base + '/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'carol', email: 'carol@example.com', password: 'password123', agree: true }) });
     const cookie = r.headers.get('set-cookie')!.split(';')[0];
     const ws = new WebSocket(`ws://localhost:${port}/ws`, { headers: { cookie } });
     const games: GameView[] = []; const errors: string[] = [];

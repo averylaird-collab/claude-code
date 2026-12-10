@@ -1,6 +1,13 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useState, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/inter-tight/400.css';
+import '@fontsource/inter-tight/500.css';
+import '@fontsource/inter-tight/600.css';
+import '@fontsource/inter-tight/700.css';
 import './style.css';
+import './settings.ts'; // applies the saved light/dark choice before the first paint
 import { api, type Me } from './api.ts';
 import { LiveProvider, useLive } from './live.tsx';
 import { Auth } from './Auth.tsx';
@@ -10,9 +17,13 @@ import { FriendsPage } from './Friends.tsx';
 import { ProfilePage } from './Profile.tsx';
 import { ReviewPage } from './Review.tsx';
 import { FeedbackButton, FeedbackPage } from './Feedback.tsx';
-import { Logo } from './Icons.tsx';
+import { Logo, Gear } from './Icons.tsx';
+import { SettingsPage } from './Settings.tsx';
+import { Terms, Privacy, FairPlay, Footer } from './Legal.tsx';
 
-// Hash routes: #/play, #/game/<id>, #/friends, #/u/<name>, #/review
+const LEGAL: Record<string, () => ReactElement> = { terms: Terms, privacy: Privacy, 'fair-play': FairPlay };
+
+// Hash routes: #/play, #/game/<id>, #/friends, #/u/<name>, #/settings, #/review, #/feedback, and the public #/terms, #/privacy, #/fair-play
 import { go } from './nav.ts';
 function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -40,7 +51,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
         </nav>
         <div className="bal">
           <span className="chip" title="Your blitz rating"><span>Blitz</span><b>{me.ratings.blitz.rating}</b></span>
-          <button type="button" className="ghost" onClick={async () => { await api('/logout', {}); setMe(null); }}>Log out</button>
+          <a className={'gear' + (page === 'settings' ? ' on' : '')} href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
         </div>
       </header>
       {!live.connected && <div className="offline" role="status">Connecting to the game server…</div>}
@@ -53,8 +64,11 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />
           : page === 'review' && me.admin ? <ReviewPage />
           : page === 'feedback' && me.admin ? <FeedbackPage />
+          : page === 'settings' ? <SettingsPage me={me} onSignedOut={() => { setMe(null); location.hash = '#/play'; }} />
+          : LEGAL[page] ? (() => { const L = LEGAL[page]; return <L />; })()
           : <Play me={me} />}
       </main>
+      {!inGame && <Footer />}
       {!inGame && <FeedbackButton />}
       {live.error && <div className="toast" role="alert" onClick={live.clearError}>{live.error}</div>}
     </>
@@ -64,8 +78,14 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useEffect(() => { api<Me>('/me').then(setMe).catch(() => setMe(null)); }, []);
+  const [page] = useRoute();
   if (me === undefined) return null;
-  if (!me) return <Auth onIn={setMe} />;
+  if (!me) {
+    // Legal pages are public, so people can read them before signing up.
+    const L = LEGAL[page];
+    if (L) return <><header className="top"><a className="brand" href="#/"><Logo />Stakemate</a><a href="#/" className="chip" style={{ textDecoration: 'none' }}><b>Sign up or log in</b></a></header><main><L /></main><Footer /></>;
+    return <><Auth onIn={setMe} /><Footer /></>;
+  }
   return (
     <LiveProvider userId={me.id} onGameStart={id => go('game/' + id)}>
       <Shell me={me} setMe={setMe} />
