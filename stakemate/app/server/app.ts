@@ -166,16 +166,23 @@ export function createApp(dbFile?: string): App {
 
   const server = createServer(app);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  // Heartbeat: ping every 25 s so hosting proxies don't drop quiet connections, and close ones that stopped answering.
+  const alive = new WeakMap<object, boolean>();
+  wss.on('connection', ws => { alive.set(ws, true); ws.on('pong', () => alive.set(ws, true)); });
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) { if (alive.get(ws) === false) { ws.terminate(); continue; } alive.set(ws, false); ws.ping(); }
+  }, 25_000);
+  heartbeat.unref();
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ws') return socket.destroy();
     if (prod() && process.env.PUBLIC_ORIGIN && req.headers.origin !== process.env.PUBLIC_ORIGIN) return socket.destroy();
     const user = store.userForSession(readCookie(req.headers.cookie, COOKIE));
     if (!user) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
-    wss.handleUpgrade(req, socket, head, ws => hub.connect(user, ws));
+    wss.handleUpgrade(req, socket, head, ws => { wss.emit('connection', ws, req); hub.connect(user, ws); });
   });
 
   return {
     server, hub, store, db,
-    close: async () => { for (const c of wss.clients) c.terminate(); await hub.close(); await new Promise(r => server.close(r)); db.close(); },
+    close: async () => { clearInterval(heartbeat); for (const c of wss.clients) c.terminate(); await hub.close(); await new Promise(r => server.close(r)); db.close(); },
   };
 }

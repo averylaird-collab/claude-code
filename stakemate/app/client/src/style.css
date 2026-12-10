@@ -249,3 +249,6 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 @media(prefers-reduced-motion:no-preference){.clock.thinking{animation:pulse 1.4s ease-in-out infinite}}
 @keyframes pulse{50%{opacity:.45}}
 .pbar .nm .tag{margin-left:8px}
+/* keep the board still: the player bars always reserve room for a clock, and the reconnect notice floats instead of pushing the page */
+.pbar{min-height:48px}
+.offline{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;border-radius:999px;padding:9px 18px;box-shadow:var(--shadow);white-space:nowrap}
