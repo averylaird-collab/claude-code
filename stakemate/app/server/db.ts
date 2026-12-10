@@ -151,6 +151,7 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
   // Extra fair-play measurements, as JSON, shown to reviewers.
   addCols('analysis', { details: "TEXT NOT NULL DEFAULT '{}'" });
   addCols('games', { camera: 'INTEGER NOT NULL DEFAULT 0' });
+  addCols('games', { review: 'TEXT' }); // game review for players (server/review.ts), JSON
   // When the player confirmed they are 18+ and agreed to camera recording.
   addCols('users', { camera_consent_at: 'INTEGER' });
   // The current suspension: when, why (shown to the player), who decided, and the game it was about.

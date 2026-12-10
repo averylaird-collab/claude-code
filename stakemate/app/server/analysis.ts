@@ -113,10 +113,17 @@ export class Engine {
  * Replay a finished game through Stockfish: for every position, the top 3 moves with scores. From that come the
  * classic numbers (average centipawn loss, engine-match rate) and the fair-play evidence (server/fairplay.ts).
  */
-export async function analyseGame(engine: Engine, moves: string[], ratings: { w: number; b: number }, depth = Number(process.env.ANALYSIS_DEPTH) || 12):
-  Promise<Record<'w' | 'b', SideStats & { evidence: Evidence }>> {
+/** Stockfish's top 3 moves, with scores, in every position of a game (the final one included). */
+export async function positions(engine: Engine, moves: string[], depth = Number(process.env.ANALYSIS_DEPTH) || 12): Promise<Line[][]> {
   const pos: Line[][] = [];
   for (let i = 0; i <= moves.length; i++) pos.push(await engine.topMoves(moves.slice(0, i), { depth, multipv: 3 }));
+  return pos;
+}
+
+export async function analyseGame(engine: Engine, moves: string[], ratings: { w: number; b: number }, depth = Number(process.env.ANALYSIS_DEPTH) || 12,
+  out?: { pos?: Line[][] }): Promise<Record<'w' | 'b', SideStats & { evidence: Evidence }>> {
+  const pos = await positions(engine, moves, depth);
+  if (out) out.pos = pos;
   const side = (c: 'w' | 'b') => {
     // Classic numbers, as before: centipawns, skipping the opening and positions already won or lost.
     let n = 0, loss = 0, top1 = 0;

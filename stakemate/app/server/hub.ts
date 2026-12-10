@@ -6,7 +6,8 @@ import { MatchQueue, bandFor } from './matchmaking.ts';
 import { Bot, LEVELS } from './bot.ts';
 import { update, matchRating, PROVISIONAL_RD } from './glicko.ts';
 import type { Store, User } from './store.ts';
-import { Engine, analyseGame, enginePath, screen } from './analysis.ts';
+import { Engine, analyseGame, enginePath, positions, screen } from './analysis.ts';
+import { buildReview } from './review.ts';
 import { EMPTY, addEvidence, judge, scores, timing } from './fairplay.ts';
 import { TIME_CONTROLS, BOT_LEVELS, isTimeControl, type ChallengeView, type ClientMsg, type Color, type ServerMsg, type SnapKind, type TimeControl } from '../shared/protocol.ts';
 
@@ -47,6 +48,10 @@ export class Hub {
     this.store.pruneSnaps(this.t.now(), snapBudget());
     const pending = store.db.prepare("SELECT id FROM games WHERE analysis_status = 'pending' ORDER BY ended_at").all() as { id: string }[];
     this.analysisQueue.push(...pending.map(r => r.id));
+    // Games analysed before game review existed get a review too (the most recent first, a month back at most).
+    const unreviewed = store.db.prepare("SELECT id FROM games WHERE analysis_status = 'done' AND review IS NULL AND ended_at > ? ORDER BY ended_at DESC LIMIT 300")
+      .all(this.t.now() - 30 * 86_400_000) as { id: string }[];
+    this.analysisQueue.push(...unreviewed.map(r => r.id));
     this.runAnalysis();
   }
   private closed = false;
@@ -307,15 +312,23 @@ export class Hub {
       while (this.analysisQueue.length && !this.closed) {
         const id = this.analysisQueue.shift()!; current = id;
         const row = this.store.db.prepare('SELECT * FROM games WHERE id = ?').get(id) as
-          { moves: string; result: string; white_id: number; black_id: number; white_rating: number; black_rating: number; times: string; white_blurs: number; black_blurs: number } | undefined;
+          { moves: string; result: string; white_id: number; black_id: number; white_rating: number; black_rating: number; times: string; white_blurs: number; black_blurs: number; analysis_status: string; review: string | null } | undefined;
         if (!row) continue;
         const moves = row.moves ? row.moves.split(' ') : [];
+        const saveReview = (pos: Parameters<typeof buildReview>[0]) => this.store.db.prepare('UPDATE games SET review = ? WHERE id = ?').run(JSON.stringify(buildReview(pos, moves)), id);
+        if (row.analysis_status === 'done') {
+          // Already checked for fair play (and maybe reviewed by a person): only add the game review, change nothing else.
+          if (!row.review) saveReview(await positions(this.engine, moves));
+          continue;
+        }
         // A new account's rating hasn't settled: judge it against at least a strong club player, so a good player on a
         // fresh account isn't mistaken for a cheater. Engine use still stands out against that.
         const perf = (row as { perf?: string }).perf === 'rapid' ? 'rapid' : 'blitz';
         const judged = (uid: number, r: number) => (this.store.rating(uid, perf).games < NEW_PLAYER_GAMES ? Math.max(r, NEW_PLAYER_FLOOR) : r);
         const rw = judged(row.white_id, row.white_rating), rb = judged(row.black_id, row.black_rating);
-        const stats = await analyseGame(this.engine, moves, { w: rw, b: rb });
+        const got: { pos?: Parameters<typeof buildReview>[0] } = {};
+        const stats = await analyseGame(this.engine, moves, { w: rw, b: rb }, undefined, got);
+        saveReview(got.pos!);
         const times = JSON.parse(row.times || '[]') as number[];
         const ins = this.store.db.prepare(`INSERT OR REPLACE INTO analysis (game_id, color, user_id, moves_analyzed, acpl, top1_rate, flagged, flag_reason, review_status, details)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);

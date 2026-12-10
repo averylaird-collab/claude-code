@@ -19,9 +19,13 @@ export function Piece({ color, type, style, className = '', css }: { color: 'w' 
   );
 }
 
-interface Props { fen: string; orientation: 'w' | 'b'; lastMove?: string; canMove: boolean; onMove?(uci: string): void }
+interface Props {
+  fen: string; orientation: 'w' | 'b'; lastMove?: string; canMove: boolean; onMove?(uci: string): void;
+  /** Game review: an arrow for the better move (UCI), and a label in the corner of a square (e.g. a blunder's "??"). */
+  arrow?: string; badge?: { sq: string; text: string; cls: string };
+}
 
-export function Board({ fen, orientation, lastMove, canMove, onMove }: Props) {
+export function Board({ fen, orientation, lastMove, canMove, onMove, arrow, badge }: Props) {
   const s = useSettings();
   const chess = useMemo(() => { try { return new Chess(fen); } catch { return new Chess(); } }, [fen]);
   const [sel, setSel] = useState<Square | null>(null);
@@ -80,9 +84,11 @@ export function Board({ fen, orientation, lastMove, canMove, onMove }: Props) {
               {s.coords && ri === 7 && <span className="co f">{FILES[c]}</span>}
               {p && <Piece key={a ? a.key : 'p'} color={p.color} type={p.type} style={s.pieces} className={a ? 'anim' : ''} css={a ? { ['--dx' as string]: a.dx, ['--dy' as string]: a.dy } : undefined} />}
               {t && (s.hints || p) && <span className={'hint' + (p || t.isEnPassant() ? ' cap' : '') + (s.hints ? '' : ' faint')} />}
+              {badge?.sq === sq && <span className={'badge ' + badge.cls} aria-label={badge.cls}>{badge.text}</span>}
             </button>
           );
         }))}
+        {arrow && <Arrow uci={arrow} col={col} row={row} />}
       </div>
       {promo && (
         <div className="scrim" onClick={() => setPromo(null)}>
@@ -100,6 +106,20 @@ export function Board({ fen, orientation, lastMove, canMove, onMove }: Props) {
         </div>
       )}
     </>
+  );
+}
+
+/** An arrow from one square to another, drawn over the board (8×8 units, one per square). */
+function Arrow({ uci, col, row }: { uci: string; col(f: number): number; row(r: number): number }) {
+  const at = (sq: string) => [col(FILES.indexOf(sq[0])) + 0.5, row(Number(sq[1]) - 1) + 0.5];
+  const [x1, y1] = at(uci.slice(0, 2)), [x2, y2] = at(uci.slice(2, 4));
+  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const head = 0.42, ex = x2 - ux * head, ey = y2 - uy * head;
+  return (
+    <svg className="arrow" viewBox="0 0 8 8" aria-hidden="true">
+      <line x1={x1 + ux * 0.18} y1={y1 + uy * 0.18} x2={ex} y2={ey} />
+      <polygon points={`${x2},${y2} ${ex - uy * 0.3},${ey + ux * 0.3} ${ex + uy * 0.3},${ey - ux * 0.3}`} />
+    </svg>
   );
 }
 

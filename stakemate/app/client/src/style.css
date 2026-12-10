@@ -413,3 +413,50 @@ a.primary:hover{opacity:.88}
 .pz-stats small{font:500 12px var(--sans);color:var(--soft)}
 .pz-card .row button{flex:0 1 auto;white-space:nowrap}
 .queuebar .sub{margin:0}
+
+/* ---------- game review ---------- */
+:root{--c-great:#4a8bc4;--c-best:#5a9e45;--c-excellent:#76a865;--c-good:#8c9c86;--c-inaccuracy:#d9a62b;--c-mistake:#e07b26;--c-blunder:#d0433a}
+.board{position:relative}
+.board .arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.board .arrow line{stroke:rgba(76,160,70,.82);stroke-width:.2;stroke-linecap:round}
+.board .arrow polygon{fill:rgba(76,160,70,.82)}
+.sq .badge{position:absolute;top:-2px;right:-2px;min-width:44%;height:44%;max-width:60%;border-radius:999px;display:grid;place-items:center;font:700 clamp(9px,3.2cqi,15px)/1 var(--sans);color:#fff;z-index:4;box-shadow:0 1px 3px rgba(0,0,0,.35);padding:0 3px;letter-spacing:-.04em}
+
+.badge.great{background:var(--c-great)}.badge.best{background:var(--c-best)}.badge.inaccuracy{background:var(--c-inaccuracy)}.badge.mistake{background:var(--c-mistake)}.badge.blunder{background:var(--c-blunder)}
+.bwrap{display:flex;gap:8px;align-items:stretch}
+.bwrap>.board{flex:1;min-width:0}
+.evalbar{position:relative;width:14px;flex:none;border-radius:8px;overflow:hidden;background:#3a3a38;box-shadow:0 0 0 1px var(--line)}
+.evalbar i{position:absolute;left:0;right:0;bottom:0;background:#f4f1ea;transition:height .35s ease}
+.evalbar.flip i{bottom:auto;top:0}
+.evalbar span{position:absolute;left:0;right:0;font:700 8px/1 var(--sans);text-align:center;writing-mode:vertical-rl;transform:rotate(180deg);padding:4px 0;letter-spacing:.02em}
+.evalbar span.wside{bottom:0;color:#333}.evalbar.flip span.wside{bottom:auto;top:0}
+.evalbar span.bside{top:0;color:#eee}.evalbar.flip span.bside{top:auto;bottom:0}
+.rv{margin:14px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
+.rv h3{margin:0 0 10px;font:500 22px var(--serif)}
+.rv-acc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.rv-acc .acc{border-radius:14px;padding:10px 12px;background:var(--raise);border:1px solid var(--line);display:flex;flex-direction:column}
+.rv-acc .acc small{color:var(--soft);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-acc .acc b{font:500 30px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.rv-acc .acc span{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.1em}
+.rv-counts{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.rv-counts td{width:40px;text-align:center;font-weight:600;padding:3px 0}
+.rv-counts th{font-weight:500;text-align:left;color:var(--soft);padding:3px 0}
+.rv-counts tr.great td{color:var(--c-great)}.rv-counts tr.best td{color:var(--c-best)}.rv-counts tr.inaccuracy td{color:var(--c-inaccuracy)}.rv-counts tr.mistake td{color:var(--c-mistake)}.rv-counts tr.blunder td{color:var(--c-blunder)}
+i.mk{font-style:normal;font-weight:700}
+.rv-counts i.mk{display:inline-block;width:22px;height:18px;line-height:18px;margin-right:8px;text-align:center;border-radius:999px;font-size:11px;color:#fff;background:var(--c-good)}
+.rv-counts i.mk.great{background:var(--c-great)}.rv-counts i.mk.best{background:var(--c-best)}.rv-counts i.mk.excellent{background:var(--c-excellent)}.rv-counts i.mk.inaccuracy{background:var(--c-inaccuracy)}.rv-counts i.mk.mistake{background:var(--c-mistake)}.rv-counts i.mk.blunder{background:var(--c-blunder)}
+.evalgraph{display:block;width:100%;height:64px;margin:12px 0 6px;border-radius:10px;background:#3a3a38;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.evalgraph polygon.w{fill:#f4f1ea}
+.evalgraph line.mid{stroke:rgba(140,140,140,.5);stroke-width:.6;vector-effect:non-scaling-stroke}
+.evalgraph line.at{stroke:var(--gold);stroke-width:2;vector-effect:non-scaling-stroke}
+.evalgraph circle.mistake{fill:var(--c-mistake)}.evalgraph circle.blunder{fill:var(--c-blunder)}
+.rv-note{margin-top:6px}
+.rv-note p{margin:6px 0 10px;line-height:1.45}
+.rv-note .row{flex-wrap:wrap}
+b.mk.great,.mv.great i.mk{color:var(--c-great)}b.mk.best,.mv.best i.mk{color:var(--c-best)}b.mk.excellent{color:var(--c-excellent)}
+b.mk.inaccuracy,.mv.inaccuracy i.mk{color:var(--c-inaccuracy)}b.mk.mistake,.mv.mistake i.mk{color:var(--c-mistake)}b.mk.blunder,.mv.blunder i.mk{color:var(--c-blunder)}
+.moves span.mv.cur i.mk{color:inherit}
+.rv-note b.ok{color:var(--c-best)}.rv-note b.bad{color:var(--c-blunder)}
+.rv-wait{display:flex;align-items:center;gap:10px;color:var(--soft);margin:14px 0}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--gold);animation:spin 0.9s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}

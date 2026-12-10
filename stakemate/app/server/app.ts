@@ -183,7 +183,10 @@ export function createApp(dbFile?: string): App {
       JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id WHERE g.id = ?`).get(String(req.params.id));
     if (!g) return live ? void res.json({ live: true, game: live.view() }) : void res.status(404).json({ error: 'Game not found.' });
     const underReview = !!db.prepare("SELECT 1 FROM analysis WHERE game_id = ? AND review_status = 'open'").get(String(req.params.id));
-    res.json({ live: false, game: { ...g, under_review: underReview ? 1 : 0 } });
+    const row = g as { review?: string | null; analysis_status?: string };
+    // The game review (server/review.ts) once Stockfish has been through the game; until then, whether one is coming.
+    const review = row.review ? JSON.parse(row.review) : null;
+    res.json({ live: false, game: { ...g, review, review_pending: !review && row.analysis_status !== 'skipped' ? 1 : 0, under_review: underReview ? 1 : 0 } });
   });
 
   // ----- friends -----

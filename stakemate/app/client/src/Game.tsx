@@ -8,6 +8,7 @@ import { go } from './nav.ts';
 import { play, moveSound } from './sound.ts';
 import { useSettings } from './settings.ts';
 import { CameraPanel, stopCamera, useRecorder } from './proctor.tsx';
+import { CLS, EvalBar, EvalGraph, ReviewSummary, isError, useReview } from './GameReview.tsx';
 
 const fmtClock = (ms: number) => {
   const s = Math.max(0, ms) / 1000;
@@ -41,7 +42,8 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
   // Not a game we're receiving? Ask to watch it, and fall back to the saved copy if it has finished.
   useEffect(() => {
     if (rec) return;
-    live.send({ t: 'watch', gameId: id });
+    // Opening a game link straight away: ask to watch once connected (this runs again when the connection opens).
+    if (live.connected) live.send({ t: 'watch', gameId: id });
     api<{ live: boolean; game: GameRow | GameView }>('/games/' + id).then(r => { if (!r.live) setStored(fromRow(r.game as GameRow)); }).catch(() => setMissing(true));
   }, [id, !!rec, live.connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,6 +83,11 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
   useEffect(() => { if (!g || g.status !== 'started') return; const t = setInterval(() => tick(n => n + 1), 100); return () => clearInterval(t); }, [g?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown: Shown | null = g ? { review, white: g.white, black: g.black, tc: g.tc, bot: g.bot, moves: g.moves, result: g.result, reason: g.reason, ended, diff: g.ratingDiff } : stored;
+  // Game review, once Stockfish has been through the game (not for aborted games or games against the computer).
+  const { review: rv, waiting: rvWaiting } = useReview(id, !!shown?.ended && !shown.bot && shown.result !== 'aborted');
+  // "Find a better move": replaying the position before one of your mistakes.
+  const [retry, setRetry] = useState<{ i: number; result?: 'right' | 'wrong' | 'shown'; san?: string } | null>(null);
+  const jump = (p: number | null) => { setRetry(null); setPly(p); };
   const fens = useMemo(() => {
     const c = new Chess(), out = [c.fen()], sans: string[] = [];
     for (const m of shown?.moves ?? []) { try { sans.push(c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }).san); out.push(c.fen()); } catch { break; } }
@@ -109,9 +116,26 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
   const myColor: Color | null = shown.white.id === me.id ? 'w' : shown.black.id === me.id ? 'b' : null;
   const orient: Color = myColor ?? 'w';
   const total = shown.moves.length, at = ply ?? total;
-  const fen = fens.out[Math.min(at, fens.out.length - 1)];
   const playing = !!g && g.status === 'started' && !!myColor;
-  const canMove = playing && ply === null && g!.turn === myColor;
+  const rvMove = rv && at > 0 ? rv.moves[at - 1] : undefined;
+  const mover: Color = at % 2 === 1 ? 'w' : 'b';
+  // While retrying, the board shows the position before the mistake and lets you move.
+  const fen = retry ? fens.out[retry.i] : fens.out[Math.min(at, fens.out.length - 1)];
+  const canMove = retry ? retry.result !== 'right' && retry.result !== 'shown' : playing && ply === null && g!.turn === myColor;
+  const tryMove = (uci: string) => {
+    if (!retry || !rv) return;
+    const m = rv.moves[retry.i], ok = uci === m.best || !!m.good?.includes(uci);
+    let san = uci;
+    try { const c = new Chess(fens.out[retry.i]); san = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch { return; }
+    setRetry({ i: retry.i, result: ok ? 'right' : 'wrong', san });
+    play(ok ? 'promote' : 'check');
+  };
+  // Mistakes to step between: yours, or everyone's when you're watching.
+  const errors = rv ? rv.moves.map((m, i) => (isError(m.c) && (!myColor || (i % 2 === 0 ? 'w' : 'b') === myColor) ? i + 1 : 0)).filter(Boolean) : [];
+  const prevErr = [...errors].reverse().find(p => p < at), nextErr = errors.find(p => p > at);
+  const badge = !retry && rvMove && (rvMove.c === 'great' || rvMove.c === 'best' || isError(rvMove.c))
+    ? { sq: shown.moves[at - 1].slice(2, 4), text: CLS[rvMove.c].mark, cls: rvMove.c } : undefined;
+  const arrow = retry ? (retry.result === 'shown' || retry.result === 'right' ? rv?.moves[retry.i].best : undefined) : rvMove && isError(rvMove.c) ? rvMove.best : undefined;
 
   const botThinking = !!g?.bot && g.status === 'started' && g.turn === g.bot.color;
   const clock = (c: Color) => {
@@ -145,7 +169,11 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
     <div className="game">
       <div className="side">
         {bar(opp)}
-        <Board fen={fen} orientation={orient} lastMove={at > 0 ? shown.moves[at - 1] : undefined} canMove={canMove} onMove={uci => live.send({ t: 'move', gameId: id, uci })} />
+        <div className={'bwrap' + (rv ? ' has-eval' : '')}>
+          {rv && <EvalBar cp={rv.evals[retry ? retry.i : Math.min(at, rv.evals.length - 1)]} orientation={orient} />}
+          <Board fen={fen} orientation={orient} lastMove={retry ? (retry.i > 0 ? shown.moves[retry.i - 1] : undefined) : at > 0 ? shown.moves[at - 1] : undefined}
+            canMove={canMove} onMove={retry ? tryMove : uci => live.send({ t: 'move', gameId: id, uci })} arrow={arrow} badge={badge} />
+        </div>
         {bar(orient)}
       </div>
       <section className="card">
@@ -161,17 +189,58 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
           <div className="result"><span className="pot">{shown.diff[myColor] > 0 ? '+' : ''}{shown.diff[myColor]}</span> rating</div>
         )}
 
+        {rvWaiting && !rv && <p className="rv-wait"><span className="spin" aria-hidden="true" />Stockfish is reviewing this game. It usually takes under a minute.</p>}
+        {rv && (
+          <div className="rv">
+            <h3>Game review</h3>
+            <ReviewSummary review={rv} names={{ w: shown.white.name, b: shown.black.name }} me={myColor} />
+            <EvalGraph review={rv} at={retry ? retry.i : at} onPick={p => jump(p >= total ? null : p)} />
+            <div className="rv-note" aria-live="polite">
+              {retry ? (
+                retry.result === 'right' ? <p><b className="ok">Correct!</b> {retry.san} is {retry.san === rv.moves[retry.i].bestSan ? 'the best move' : 'just as strong as the best move'} here.</p>
+                : retry.result === 'shown' ? <p>The best move was <b>{rv.moves[retry.i].bestSan}</b>, shown by the arrow.</p>
+                : retry.result === 'wrong' ? <p><b className="bad">Not quite.</b> {retry.san} isn't the best here. Try another move.</p>
+                : <p>Find a better move for {retry.i % 2 === 0 ? 'White' : 'Black'} than {fens.sans[retry.i]}. Tap a piece to try.</p>
+              ) : at === 0 ? <p className="sub">Step through the moves to see what Stockfish thinks of each one.</p>
+                : rvMove && (
+                  <p>
+                    <b className={'mk ' + rvMove.c}>{Math.ceil(at / 2)}{mover === 'w' ? '.' : '…'} {fens.sans[at - 1]}{CLS[rvMove.c].mark}</b> is {CLS[rvMove.c].line}.
+                    {rvMove.bestSan && (isError(rvMove.c) || rvMove.c === 'good' || rvMove.c === 'excellent') && <> Best was <b>{rvMove.bestSan}</b>.</>}
+                  </p>
+                )}
+              <div className="row">
+                {retry ? (
+                  <>
+                    {retry.result !== 'right' && retry.result !== 'shown' && <button type="button" onClick={() => setRetry({ i: retry.i, result: 'shown' })}>Show answer</button>}
+                    <button type="button" onClick={() => setRetry(null)}>Back to the game</button>
+                    {nextErr !== undefined && (retry.result === 'right' || retry.result === 'shown') && <button type="button" className="primary" onClick={() => jump(nextErr)}>Next mistake</button>}
+                  </>
+                ) : (
+                  <>
+                    {rvMove && isError(rvMove.c) && myColor === mover && rvMove.best && <button type="button" className="primary" onClick={() => setRetry({ i: at - 1 })}>Find a better move</button>}
+                    <button type="button" disabled={prevErr === undefined} onClick={() => prevErr !== undefined && jump(prevErr)}>Previous mistake</button>
+                    <button type="button" disabled={nextErr === undefined} onClick={() => nextErr !== undefined && jump(nextErr)}>Next mistake</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="moves" aria-label="Moves">
           {Array.from({ length: Math.ceil(fens.sans.length / 2) }, (_, i) => [
             <span key={'n' + i}>{i + 1}.</span>,
-            ...[0, 1].map(k => { const idx = i * 2 + k, san = fens.sans[idx]; return <span key={idx} className={'mv' + (idx + 1 === at ? ' cur' : '')} onClick={() => san && setPly(idx + 1 === total ? null : idx + 1)}>{san ?? ''}</span>; }),
+            ...[0, 1].map(k => {
+              const idx = i * 2 + k, san = fens.sans[idx], c = rv?.moves[idx]?.c;
+              return <span key={idx} className={'mv' + (idx + 1 === at && !retry ? ' cur' : '') + (c ? ' ' + c : '')} onClick={() => san && jump(idx + 1 === total ? null : idx + 1)}>{san ?? ''}{c && CLS[c].mark ? <i className={'mk ' + c}>{CLS[c].mark}</i> : null}</span>;
+            }),
           ])}
         </div>
         <div className="replay" aria-label="Step through moves">
-          <button type="button" aria-label="First move" onClick={() => setPly(0)}>⏮</button>
-          <button type="button" aria-label="Previous move" onClick={() => setPly(Math.max(0, at - 1))}>◀</button>
-          <button type="button" aria-label="Next move" onClick={() => setPly(at + 1 >= total ? null : at + 1)}>▶</button>
-          <button type="button" aria-label="Latest move" onClick={() => setPly(null)}>⏭</button>
+          <button type="button" aria-label="First move" onClick={() => jump(0)}>⏮</button>
+          <button type="button" aria-label="Previous move" onClick={() => jump(Math.max(0, at - 1))}>◀</button>
+          <button type="button" aria-label="Next move" onClick={() => jump(at + 1 >= total ? null : at + 1)}>▶</button>
+          <button type="button" aria-label="Latest move" onClick={() => jump(null)}>⏭</button>
         </div>
 
         {playing && (
