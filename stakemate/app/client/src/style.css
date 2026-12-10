@@ -236,7 +236,7 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .rating span.tag{display:inline-block;margin-left:8px;letter-spacing:0;text-transform:none;font-size:11px;color:var(--gold);vertical-align:1px}
 .tc:hover:not(:disabled):not([aria-pressed=true]){border-color:var(--line2)}
 .auth .sub,.dlg .sub{text-wrap:balance}
-@media(max-width:640px){.top nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}.top nav::-webkit-scrollbar{display:none}nav a{flex:1 0 auto}}
+@media(max-width:640px){.top nav{flex-wrap:wrap;justify-content:center;border-radius:20px}nav a{flex:1 0 auto;padding:8px 10px}}
 /* play the computer */
 .levels{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-bottom:20px}
 @media(max-width:560px){.levels{grid-template-columns:repeat(5,minmax(0,1fr))}}
