@@ -1,5 +1,5 @@
 // Data access: users, sessions, ratings, games, friends.
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { DB } from './db.ts';
 import { START, PROVISIONAL_RD, type Glicko } from './glicko.ts';
@@ -13,6 +13,8 @@ export const APPEAL_DAYS = 30;
 export interface RatingRow extends Glicko { games: number; peak: number }
 
 const SESSION_DAYS = 30;
+export const RESET_MINUTES = 60;
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,6 +67,7 @@ export class Store {
     const anon = `deleted-${userId}`;
     this.db.prepare("UPDATE users SET username = ?, email = ?, pass_hash = '!', deleted_at = ? WHERE id = ?").run(anon, `${anon}@deleted.invalid`, Date.now(), userId);
     this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM friends WHERE from_id = ? OR to_id = ?').run(userId, userId);
     this.db.prepare("UPDATE feedback SET device = NULL WHERE user_id = ?").run(userId);
     this.db.prepare('DELETE FROM user_networks WHERE user_id = ?').run(userId);
@@ -152,6 +155,45 @@ export class Store {
     if (!token) return null;
     const row = this.db.prepare('SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?').get(token, Date.now()) as { user_id: number } | undefined;
     return row ? this.userById(row.user_id) : null;
+  }
+  /** Log a user out everywhere, optionally keeping one session (the one changing the password). */
+  deleteSessions(userId: number, keep?: string) {
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(userId, keep ?? '');
+  }
+  async setPassword(userId: number, password: string) {
+    this.db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(await bcrypt.hash(password, 10), userId);
+  }
+  userByEmail(email: string): User | null {
+    return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE email = ? AND deleted_at IS NULL').get(email.trim().toLowerCase()) as User | undefined) ?? null;
+  }
+  /** Start a password reset. Returns the secret for the link (only its hash is stored), or null if one was sent
+   *  in the last 2 minutes. Older unused links stop working. */
+  createPasswordReset(userId: number, now = Date.now()): string | null {
+    const last = this.db.prepare('SELECT MAX(created_at) AS t FROM password_resets WHERE user_id = ?').get(userId) as { t: number | null };
+    if (last.t && now - last.t < 2 * 60_000) return null;
+    this.db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(userId);
+    this.db.prepare('DELETE FROM password_resets WHERE expires_at < ?').run(now - 864e5);
+    const token = randomBytes(32).toString('base64url');
+    this.db.prepare('INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha256(token), userId, now, now + RESET_MINUTES * 60_000);
+    return token;
+  }
+  /** Is this reset link still good? Returns the account's username, or null. */
+  checkPasswordReset(token: string, now = Date.now()): string | null {
+    const row = this.db.prepare(`SELECT u.username FROM password_resets r JOIN users u ON u.id = r.user_id
+      WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ? AND u.deleted_at IS NULL`).get(sha256(token), now) as { username: string } | undefined;
+    return row?.username ?? null;
+  }
+  /** Use a reset link: set the new password, end every login session, and make the link unusable. */
+  async usePasswordReset(token: string, password: string, now = Date.now()): Promise<User | null> {
+    const row = this.db.prepare(`SELECT r.user_id FROM password_resets r JOIN users u ON u.id = r.user_id
+      WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ? AND u.deleted_at IS NULL`).get(sha256(token), now) as { user_id: number } | undefined;
+    if (!row) return null;
+    // Claim the link first, so two requests at once can't both use it.
+    if (this.db.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL').run(now, sha256(token)).changes !== 1) return null;
+    await this.setPassword(row.user_id, password);
+    this.db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(row.user_id);
+    this.deleteSessions(row.user_id);
+    return this.userById(row.user_id);
   }
   deleteSession(token: string) { this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token); }
 

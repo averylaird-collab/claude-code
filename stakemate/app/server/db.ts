@@ -61,6 +61,14 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (from_id, to_id)
     );
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets(user_id, created_at);
     CREATE TABLE IF NOT EXISTS feedback (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),

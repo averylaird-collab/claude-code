@@ -101,6 +101,7 @@ export function Privacy() {
         <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
         <li><b>Camera-checked matches (only if you choose one):</b> during the game, your browser sends us a small picture from your webcam and a picture of your whole screen every 10 seconds, plus a screen picture when you leave the game page. Pictures show whatever your camera and screen show, so keep private things off your screen. We also record whether your camera looked covered and whether a second monitor was connected. We don't record sound, and we don't use face recognition or create face scans or other biometric data.</li>
         <li><b>Connection codes:</b> to spot one person playing two accounts against each other, we keep a scrambled code made from the internet connection (IP address) you sign in and play from. The code can't be turned back into your address. We also use it to spot a suspended player opening a new account. Codes older than 30 days are deleted.</li>
+        <li><b>Password resets:</b> when you ask to reset your password, we keep a scrambled copy of the one-time link and when it was made. Links stop working after 1 hour or once used.</li>
         <li><b>Suspensions and appeals:</b> if your account is suspended, we keep the reason, the date and the reviewer's decision, and anything you write in an appeal.</li>
         <li><b>Feedback:</b> anything you send with the Feedback button, plus the page you were on and your browser and screen size, to help us fix problems.</li>
         <li><b>Technical data:</b> your IP address is used briefly to limit repeated login and sign-up attempts; we keep the address itself in memory only, not in our database. Our hosting provider may keep server logs that include IP addresses for a limited time.</li>
@@ -113,6 +114,7 @@ export function Privacy() {
         <li>to run Stakemate: your account, live games, matchmaking, ratings and friends;</li>
         <li>to keep games fair and the site safe, including checking games for engine use and preventing abuse;</li>
         <li>to fix problems and improve Stakemate using your feedback;</li>
+        <li>to send you a password reset email when you ask for one;</li>
         <li>to contact you about your account, if we ever need to.</li>
       </ul>
 
@@ -122,9 +124,10 @@ export function Privacy() {
       <h2>Who can see your information</h2>
       <ul>
         <li><b>Other players</b> can see your username, ratings, online status, game history and the moves of your games.</li>
-        <li><b>Nobody else</b> can see your email address or password.</li>
+        <li><b>Nobody else</b> can see your email address or password, except the email service below.</li>
         <li><b>Camera pictures</b> can be seen only by Stakemate's fair-play reviewers. Your opponent can't see them, and we never publish them.</li>
         <li><b>Our hosting provider</b> (Render, in the United States) stores and processes data for us so the site can run. Fonts and chess pieces are served from our own site, not loaded from other companies.</li>
+        <li><b>Our email service</b> (Resend, in the United States) receives your email address and username only to deliver emails you ask for, such as a password reset link.</li>
         <li>We may share information if the law requires it, or to protect players or Stakemate from harm or fraud.</li>
       </ul>
 

@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { openDb, type DB } from './db.ts';
-import { Store, USERNAME_RE, EMAIL_RE, APPEAL_DAYS, type User } from './store.ts';
+import { Store, USERNAME_RE, EMAIL_RE, APPEAL_DAYS, RESET_MINUTES, type User } from './store.ts';
+import { sendMail, resetEmail, publicUrl } from './mail.ts';
 import { Hub } from './hub.ts';
 import { expectedAcpl } from './analysis.ts';
 import { scores } from './fairplay.ts';
@@ -77,6 +78,43 @@ export function createApp(dbFile?: string): App {
     res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true });
   });
   app.get('/api/me', auth, (req, res) => res.json(profile(me(req))));
+
+  // ----- passwords -----
+  const goodPassword = (p: unknown): p is string => typeof p === 'string' && p.length >= 8 && p.length <= 200;
+  const forgotLimit = limiter(5, 15 * 60_000);
+  // Always the same answer, whether or not the email has an account, so this can't be used to find out who plays here.
+  app.post('/api/password/forgot', forgotLimit, (req, res) => {
+    const { email } = req.body ?? {};
+    if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 200) return void res.status(400).json({ error: 'Enter the email address on your account.' });
+    const u = store.userByEmail(email);
+    const token = u && store.createPasswordReset(u.id);
+    if (u && token) {
+      const link = `${publicUrl()}/#/reset/${token}`;
+      // Not awaited: answering at once keeps the reply time the same for addresses with and without an account.
+      sendMail({ to: u.email, ...resetEmail(u.username, link) }).catch(e => console.error('Password reset email failed:', (e as Error).message));
+    }
+    res.json({ ok: true, minutes: RESET_MINUTES });
+  });
+  app.get('/api/password/reset/:token', forgotLimit, (req, res) => {
+    const username = store.checkPasswordReset(req.params.token);
+    if (!username) return void res.status(410).json({ error: 'This reset link has expired or was already used. Ask for a new one from the login page.' });
+    res.json({ username });
+  });
+  app.post('/api/password/reset', authLimit, async (req, res) => {
+    const { token, password } = req.body ?? {};
+    if (!goodPassword(password)) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
+    const u = typeof token === 'string' ? await store.usePasswordReset(token, password) : null;
+    if (!u) return void res.status(410).json({ error: 'This reset link has expired or was already used. Ask for a new one from the login page.' });
+    setSession(res, u.id); res.json(profile(u));
+  });
+  app.post('/api/password/change', auth, authLimit, async (req, res) => {
+    const { current, password } = req.body ?? {};
+    if (typeof current !== 'string' || !(await store.checkPassword(me(req).id, current))) return void res.status(403).json({ error: 'Your current password is wrong.' });
+    if (!goodPassword(password)) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
+    await store.setPassword(me(req).id, password);
+    store.deleteSessions(me(req).id, readCookie(req.headers.cookie, COOKIE));
+    res.json({ ok: true });
+  });
   // Public settings the legal pages need.
   app.get('/api/config', (_req, res) => res.json({ contactEmail: process.env.CONTACT_EMAIL || null }));
   app.post('/api/account/delete', auth, authLimit, async (req, res) => {

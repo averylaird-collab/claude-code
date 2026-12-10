@@ -1,5 +1,5 @@
 // Settings: theme, board and pieces, gameplay, sound, account, legal.
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { api, type Me } from './api.ts';
 import { BOARDS, PIECES, setSettings, useSettings, type BoardTheme, type PieceStyle, type Settings } from './settings.ts';
 import { MiniBoard, Piece } from './Board.tsx';
@@ -14,6 +14,41 @@ function Toggle({ k, label, hint }: { k: keyof Settings; label: string; hint?: s
       <span><b>{label}</b>{hint && <small>{hint}</small>}</span>
       <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => setSettings({ [k]: !on })}><i /></button>
     </label>
+  );
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setErr(''); setOk(false);
+    const form = e.currentTarget, f = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    if (f.password !== f.confirm) return setErr("The two new passwords don't match.");
+    setBusy(true);
+    try { await api('/password/change', { current: f.current, password: f.password }); setOk(true); form.reset(); setOpen(false); }
+    catch (x) { setErr((x as Error).message); }
+    finally { setBusy(false); }
+  };
+  if (!open) return (
+    <>
+      <button type="button" onClick={() => { setOpen(true); setOk(false); setErr(''); }}>Change password</button>
+      {ok && <p className="okmsg" role="status">Password changed. You've been logged out on your other devices.</p>}
+    </>
+  );
+  return (
+    <form className="pwform" onSubmit={submit}>
+      <input type="text" name="username" autoComplete="username" hidden readOnly />
+      <label>Current password<input name="current" type="password" autoComplete="current-password" required autoFocus /></label>
+      <label>New password<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} /></label>
+      <label>New password again<input name="confirm" type="password" autoComplete="new-password" required minLength={8} maxLength={200} /></label>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="row">
+        <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
+        <button type="button" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
@@ -98,6 +133,7 @@ export function SettingsPage({ me, onSignedOut }: { me: Me; onSignedOut(): void 
           <section className="card">
             <h2>Account</h2>
             <div className="stat"><span>Username</span><b>{me.username}</b></div>
+            <div style={{ marginTop: 12 }}><ChangePassword /></div>
             <div className="row" style={{ marginTop: 12 }}>
               <button type="button" onClick={async () => { await api('/logout', {}); onSignedOut(); }}>Log out</button>
               <button type="button" className="danger" onClick={() => { setDel(true); setPw(''); setErr(''); }}>Delete account</button>

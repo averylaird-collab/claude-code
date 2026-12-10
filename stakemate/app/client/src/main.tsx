@@ -10,7 +10,7 @@ import './style.css';
 import './settings.ts'; // applies the saved light/dark choice before the first paint
 import { api, type Me } from './api.ts';
 import { LiveProvider, useLive } from './live.tsx';
-import { Auth } from './Auth.tsx';
+import { Auth, ResetPassword } from './Auth.tsx';
 import { Play } from './Play.tsx';
 import { GamePage } from './Game.tsx';
 import { FriendsPage } from './Friends.tsx';
@@ -80,8 +80,10 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useEffect(() => { api<Me>('/me').then(setMe).catch(() => setMe(null)); }, []);
-  const [page] = useRoute();
+  const [page, arg] = useRoute();
   if (me === undefined) return null;
+  // A reset link works whether or not someone is logged in on this device.
+  if (page === 'reset') return <><ResetPassword token={arg ?? ''} onIn={m => { setMe(m); location.hash = '#/play'; }} /><Footer /></>;
   if (!me) {
     // Legal pages are public, so people can read them before signing up.
     const L = LEGAL[page];
