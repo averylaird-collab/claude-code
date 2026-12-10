@@ -100,6 +100,7 @@ export class Store {
     this.db.prepare('DELETE FROM puzzle_attempts WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM puzzle_progress WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM daily_puzzle WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM arena_players WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM friends WHERE from_id = ? OR to_id = ?').run(userId, userId);
     this.db.prepare("UPDATE feedback SET device = NULL WHERE user_id = ?").run(userId);
     this.db.prepare('DELETE FROM user_networks WHERE user_id = ?').run(userId);

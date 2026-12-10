@@ -12,6 +12,7 @@ import { api, type Me } from './api.ts';
 import { LiveProvider, useLive } from './live.tsx';
 import { Auth, ResetPassword, ClaimAccount } from './Auth.tsx';
 import { PuzzlesPage } from './Puzzles.tsx';
+import { ArenaPage } from './Arena.tsx';
 import { QueueBar } from './Play.tsx';
 import { Play } from './Play.tsx';
 import { GamePage } from './Game.tsx';
@@ -26,7 +27,7 @@ import { Terms, Privacy, FairPlay, Footer } from './Legal.tsx';
 
 const LEGAL: Record<string, () => ReactElement> = { terms: Terms, privacy: Privacy, 'fair-play': FairPlay };
 
-// Hash routes: #/play, #/game/<id>, #/puzzles, #/daily, #/friends, #/u/<name>, #/settings, #/review, #/feedback, and the public #/terms, #/privacy, #/fair-play
+// Hash routes: #/play, #/game/<id>, #/arena, #/arena/<id>, #/puzzles, #/daily, #/friends, #/u/<name>, #/settings, #/review, #/feedback, and the public #/terms, #/privacy, #/fair-play
 import { go } from './nav.ts';
 function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -49,7 +50,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
       <header className="top">
         <a className="brand" href="#/play"><Logo />Prizemate</a>
         <nav aria-label="Main">
-          {nav('play', 'Play')}{nav('puzzles', 'Puzzles')}{!me.guest && nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
+          {nav('play', 'Play')}{nav('arena', 'Arena')}{nav('puzzles', 'Puzzles')}{!me.guest && nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
           {me.admin && nav('review', 'Fair play')}{me.admin && nav('feedback', 'Feedback')}
         </nav>
         <div className="bal">
@@ -68,6 +69,7 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
         {page === 'game' && arg ? <GamePage id={arg} me={me} onEnd={refreshMe} />
           : page === 'puzzles' ? <PuzzlesPage key="puzzles" />
           : page === 'daily' ? <PuzzlesPage key="daily" daily />
+          : page === 'arena' ? <ArenaPage key={arg || 'list'} id={arg} me={me} />
           : page === 'join' ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/play'; }} />
           : page === 'friends' ? (me.guest ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/friends'; }} /> : <FriendsPage me={me} />)
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />

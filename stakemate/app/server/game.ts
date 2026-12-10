@@ -38,6 +38,8 @@ export class LiveGame {
   abortedBy?: number;
   /** Camera-checked match: both players must keep sending camera and screen pictures. */
   camera = false;
+  /** Arena tournament game: which arena (it scores there when it ends). */
+  arena?: { id: string; name: string };
   /** Camera-checked matches: when each side last sent a good camera picture and screen picture (server time). */
   readonly seen = { w: { cam: 0, screen: 0 }, b: { cam: 0, screen: 0 } };
   private cameraWarned = '';
@@ -47,7 +49,7 @@ export class LiveGame {
     readonly tcKey: GameClock,
     readonly white: Seat,
     readonly black: Seat,
-    readonly source: 'queue' | 'friend' | 'bot',
+    readonly source: 'queue' | 'friend' | 'bot' | 'arena',
     private readonly onChange: (g: LiveGame) => void,
     private readonly onEnd: (g: LiveGame) => void,
     private readonly t: Timers = realTimers,
@@ -208,7 +210,7 @@ export class LiveGame {
 
   view(): GameView {
     return {
-      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.rated, source: this.source, bot: this.bot,
+      id: this.id, tc: this.tcKey, perf: this.tc.perf, rated: this.rated, source: this.source, bot: this.bot, arena: this.arena,
       camera: this.camera || undefined, cameraOff: this.cameraOff(),
       white: this.white, black: this.black, fen: this.chess.fen(), moves: [...this.moves], sans: [...this.sans],
       clocks: { w: this.remaining('w'), b: this.remaining('b') }, clockRunning: this.clockRunning, turn: this.turn,

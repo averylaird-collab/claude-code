@@ -474,3 +474,43 @@ b.mk.inaccuracy,.mv.inaccuracy i.mk{color:var(--c-inaccuracy)}b.mk.mistake,.mv.m
 .daily-done .squares{font-size:30px;letter-spacing:4px;line-height:1.2}
 .daily-done .sub{margin:8px 0 12px}
 .pz-daily-link{display:inline-block;margin-top:14px;font-weight:600;color:var(--gold);text-decoration:none}
+
+/* ---------- arenas ---------- */
+.serif-h{font:500 clamp(28px,4vw,40px)/1.1 var(--serif);margin:0 0 8px;letter-spacing:-.01em}
+.arena-list,.arena{display:grid;gap:18px;max-width:820px;margin:0 auto}
+.arena-row{display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none;color:inherit}
+.arena-row b{display:block;font-size:17px}.arena-row small{color:var(--soft)}
+.arena-row .pill{white-space:nowrap;font-variant-numeric:tabular-nums}
+.arena-rules{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px;color:var(--soft);font-size:14px}
+.arena-rules li{display:grid;grid-template-columns:28px 1fr;align-items:baseline}
+.arena-rules b{color:var(--ink);text-align:center}
+.arena-form{display:grid;gap:12px;margin:12px 0 16px}
+.arena-form label{display:grid;gap:6px;font-size:13px;color:var(--soft)}
+.arena-head .eyebrow a{color:inherit;text-decoration:none}
+.arena-when{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin:0 0 14px}
+.arena-when span{font-size:14px;font-weight:400;color:var(--soft)}
+.arena-me{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;background:var(--goldBg)}
+.arena-me p{margin:0}
+.standings{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.standings th{text-align:left;font-weight:500;color:var(--faint);font-size:12px;text-transform:uppercase;letter-spacing:.08em;padding:0 8px 8px}
+.standings td{padding:9px 8px;border-top:1px solid var(--line)}
+.standings td:first-child{color:var(--faint);width:28px}
+.standings td a{color:inherit;font-weight:600;text-decoration:none}
+.standings td small{color:var(--faint);margin-left:4px}
+.standings tr.me td{background:var(--goldBg)}
+.standings .score{text-align:right;font-weight:700;font-size:16px}
+.standings th:last-child{text-align:right}
+.standings .sheet{color:var(--faint);max-width:260px}
+.standings .sheet i{font-style:normal;display:inline-block;min-width:12px;text-align:center;font-size:12px}
+.standings .sheet i.p2{color:var(--ink);font-weight:600}.standings .sheet i.p4{color:var(--gold);font-weight:700}.standings .sheet i.p0{color:var(--faint)}
+.standings .fire{margin-left:4px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--line);margin-right:8px;vertical-align:1px}.dot.on{background:#4a9e5c}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;margin-top:6px}
+.podium .step{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:14px;background:var(--raise);border:1px solid var(--line);text-align:center}
+.podium .step span{font-size:28px}.podium .step b{font-size:15px;overflow:hidden;text-overflow:ellipsis;max-width:100%}.podium .step small{color:var(--soft)}
+.podium .p1{padding-top:26px;background:var(--goldBg)}
+.arena-card{display:block;text-decoration:none;color:inherit}
+.arena-card h2{margin:0 0 4px}.arena-card .sub{margin:0 0 12px}
+.arena-card span.btnlink{display:inline-block;padding:8px 16px;font-size:14px;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.arena-card span.btnlink.primary{background:var(--btn);border-color:var(--btn);color:var(--onBtn)}
+@media(max-width:640px){.standings .sheet{display:none}}

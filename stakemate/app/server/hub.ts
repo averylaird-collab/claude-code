@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { LiveGame, realTimers, type Timers } from './game.ts';
 import { MatchQueue, bandFor } from './matchmaking.ts';
+import { Arenas, type ArenaRow } from './arena.ts';
 import { Bot, LEVELS } from './bot.ts';
 import { update, matchRating, PROVISIONAL_RD } from './glicko.ts';
 import type { Store, User } from './store.ts';
@@ -41,7 +42,19 @@ export class Hub {
   private pruneTimer: NodeJS.Timeout;
   private snapAt = new Map<string, number>(); // `${userId}:${kind}` -> last picture time
 
+  readonly arenas: Arenas;
   constructor(readonly store: Store, private t: Timers = realTimers) {
+    this.arenas = new Arenas(store.db, {
+      now: () => this.t.now(),
+      isOnline: id => this.isOnline(id),
+      busy: id => { const g = this.activeGame(id); return !!g && !g.bot; },
+      start: (a, w, b) => this.startArenaGame(a, w, b),
+      rating: (id, tc) => this.store.rating(id, TIME_CONTROLS[tc].perf).rating,
+      username: id => this.store.userById(id)?.username ?? null,
+      banned: id => !!this.store.userById(id)?.banned,
+      push: (_id, view, to) => { for (const u of to) this.toUser(u, { t: 'arena', arena: view }); },
+      liveGames: id => { let n = 0; for (const g of this.games.values()) if (g.arena?.id === id && g.status === 'started') n++; return n; },
+    });
     this.pairTimer = setInterval(() => this.pairTick(), 1000);
     this.pruneTimer = setInterval(() => { this.store.pruneSnaps(this.t.now(), snapBudget()); this.store.pruneGuests(this.t.now()); }, 60 * 60_000);
     this.pruneTimer.unref();
@@ -75,6 +88,7 @@ export class Hub {
     const q = this.queue.get(user.id);
     if (q) this.send(ws, { t: 'queue', status: 'searching', tc: q.tc, camera: q.camera, casual: q.casual, band: bandFor(this.t.now() - q.joinedAt), waitedMs: this.t.now() - q.joinedAt });
     for (const c of this.challenges.values()) if (c.to.id === user.id || c.from.id === user.id) this.send(ws, { t: 'challenge', challenge: this.cview(c) });
+    if (!wasOnline) this.arenas.comeBack(user.id);
 
     // A bad frame (too large, malformed) closes just this connection instead of crashing the server.
     ws.on('error', () => ws.terminate());
@@ -94,6 +108,7 @@ export class Hub {
       if (set.size === 0) {
         this.sockets.delete(user.id);
         this.queue.leave(user.id); // leaving the site leaves the queue; live games keep their clocks running
+        this.arenas.stepAway(user.id); // and stops arena pairings until they're back
         this.presence(user.id, false);
       }
     });
@@ -107,7 +122,7 @@ export class Hub {
   removeUser(userId: number) {
     const g = this.activeGame(userId);
     if (g) { if (g.resign(userId)) g.abandon(); }
-    this.queue.leave(userId);
+    this.queue.leave(userId); this.arenas.stepAway(userId);
     for (const c of [...this.challenges.values()]) if (c.from.id === userId || c.to.id === userId) this.closeChallenge(c, 'cancelled');
     for (const ws of this.sockets.get(userId) ?? []) ws.close(4001, 'account deleted');
   }
@@ -134,6 +149,15 @@ export class Hub {
       case 'watch': { const g = this.games.get(m.gameId); if (g) { this.watch(ws, g.id); this.send(ws, { t: 'game', game: g.view() }); } return null; }
       case 'challenge': return this.challenge(user, m.to, m.tc, m.camera === true);
       case 'challenge-accept': return this.acceptChallenge(user, m.id);
+      case 'arena-join': {
+        if (typeof m.id !== 'string') return null;
+        if (user.is_guest) return 'Create a free account to play in arenas.';
+        if (user.banned) return 'This account is suspended.';
+        this.queue.leave(user.id); this.toUser(user.id, { t: 'queue', status: 'idle' });
+        return this.arenas.join(user.id, m.id);
+      }
+      case 'arena-pause': if (typeof m.id === 'string') this.arenas.pause(user.id, m.id); return null;
+      case 'arena-watch': if (typeof m.id === 'string') this.arenas.watch(user.id, m.id, m.on !== false); return null;
       case 'challenge-decline': case 'challenge-cancel': {
         const c = this.challenges.get(m.id);
         if (!c || (c.to.id !== user.id && c.from.id !== user.id)) return null;
@@ -154,6 +178,8 @@ export class Hub {
     if (this.activeGame(user.id)) return 'Finish your current game first.';
     const wait = this.abortCooldown(user.id);
     if (wait > 0) return `You aborted several games in a row. You can look for a new game in ${Math.ceil(wait / 60_000)} min.`;
+    const inArena = this.arenas.activeFor(user.id);
+    if (inArena) this.arenas.pause(user.id, inArena); // one thing at a time: looking for a game pauses the arena
     const r = this.store.rating(user.id, TIME_CONTROLS[tc].perf);
     this.queue.join({ userId: user.id, tc, rating: matchRating(r.rating, r.peak), joinedAt: this.t.now(), camera, casual });
     this.toUser(user.id, { t: 'queue', status: 'searching', tc, camera, casual, band: bandFor(0), waitedMs: 0 });
@@ -172,6 +198,7 @@ export class Hub {
       const [w, bl] = Math.random() < 0.5 ? [a, b] : [b, a];
       this.startGame(a.tc, w.userId, bl.userId, 'queue', !!a.camera, !!a.casual);
     }
+    this.arenas.tick();
     for (const e of this.queue.all()) this.toUser(e.userId, { t: 'queue', status: 'searching', tc: e.tc, camera: e.camera, casual: e.casual, band: bandFor(now - e.joinedAt), waitedMs: now - e.joinedAt });
   }
 
@@ -210,18 +237,26 @@ export class Hub {
     if (!this.isOnline(c.from.id)) { this.closeChallenge(c, 'expired'); return `${c.from.name} went offline.`; }
     this.closeChallenge(c, 'accepted');
     this.queue.leave(user.id); this.queue.leave(c.from.id);
+    for (const u of [user.id, c.from.id]) { const a = this.arenas.activeFor(u); if (a) this.arenas.pause(u, a); }
     const [w, b] = Math.random() < 0.5 ? [c.from.id, user.id] : [user.id, c.from.id];
     this.startGame(c.tc, w, b, 'friend', !!c.camera);
     return null;
   }
 
   // ---------- games ----------
-  startGame(tc: TimeControl, whiteId: number, blackId: number, source: 'queue' | 'friend', camera = false, casual = false) {
+  /** An arena pairing: a computer game being played while waiting ends, and the arena game starts. */
+  private startArenaGame(a: ArenaRow, whiteId: number, blackId: number) {
+    for (const u of [whiteId, blackId]) { const busy = this.activeGame(u); if (busy?.bot) busy.abandon(); }
+    const g = this.startGame(a.tc, whiteId, blackId, 'arena', false, false, { id: a.id, name: a.name });
+    return g;
+  }
+  startGame(tc: TimeControl, whiteId: number, blackId: number, source: 'queue' | 'friend' | 'arena', camera = false, casual = false, arena?: { id: string; name: string }) {
     const perf = TIME_CONTROLS[tc].perf;
     const seat = (id: number) => { const u = this.store.userById(id)!, r = this.store.rating(id, perf); return { id, name: u.username, rating: Math.round(r.rating), provisional: r.rd >= PROVISIONAL_RD }; };
     const g = new LiveGame(tc, seat(whiteId), seat(blackId), source, game => this.broadcast(game), game => this.finish(game), this.t);
     g.rated = !casual && this.ratedGamesToday(whiteId, blackId) < RATED_PER_PAIR_PER_DAY;
     if (camera) g.requireCamera();
+    if (arena) g.arena = arena;
     this.games.set(g.id, g);
     for (const uid of [whiteId, blackId]) {
       this.toUser(uid, { t: 'queue', status: 'idle' });
@@ -242,7 +277,7 @@ export class Hub {
     const waiting = this.queue.get(user.id);
     if (keepQueue && waiting?.camera) return 'Camera-checked matches need your full attention: no computer games while you wait.';
     const stay = keepQueue && !!waiting;
-    if (!stay) this.queue.leave(user.id);
+    if (!stay) { this.queue.leave(user.id); const a = this.arenas.activeFor(user.id); if (a) this.arenas.pause(user.id, a); }
     const mine: Color = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
     const me = { id: user.id, name: user.username, rating: Math.round(this.store.rating(user.id, tc === 'none' ? 'rapid' : TIME_CONTROLS[tc].perf).rating), provisional: false };
     const cpu = { id: 0, name: `Stockfish level ${level}`, rating: 0, provisional: false };
@@ -291,9 +326,10 @@ export class Hub {
     }
     g.ratingDiff = diff;
     this.store.db.prepare(`INSERT INTO games (id, white_id, black_id, tc, perf, rated, source, moves, result, reason, white_rating, black_rating,
-        white_diff, black_diff, started_at, ended_at, analysis_status, times, white_blurs, black_blurs, camera) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        white_diff, black_diff, started_at, ended_at, analysis_status, times, white_blurs, black_blurs, camera, arena_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(g.id, g.white.id, g.black.id, g.tcKey, perf, g.rated ? 1 : 0, g.source, g.moves.join(' '), g.result!, g.reason!, g.white.rating, g.black.rating,
-        diff.w, diff.b, g.startedAt, this.t.now(), aborted ? 'skipped' : 'pending', JSON.stringify(g.times), g.blurs.w, g.blurs.b, g.camera ? 1 : 0);
+        diff.w, diff.b, g.startedAt, this.t.now(), aborted ? 'skipped' : 'pending', JSON.stringify(g.times), g.blurs.w, g.blurs.b, g.camera ? 1 : 0, g.arena?.id ?? null);
+    if (g.arena) this.arenas.gameOver(g.arena.id, { whiteId: g.white.id, blackId: g.black.id, result: g.result!, plies: g.moves.length, abortedBy: g.abortedBy });
     setTimeout(() => { this.games.delete(g.id); this.watchers.delete(g.id); }, 60_000).unref();
     if (!aborted) { this.analysisQueue.push(g.id); this.runAnalysis(); }
   }

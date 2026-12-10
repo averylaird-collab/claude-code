@@ -10,6 +10,8 @@ import { sendMail, resetEmail, publicUrl } from './mail.ts';
 import { Puzzles } from './puzzles.ts';
 import { Daily } from './daily.ts';
 import { Hub } from './hub.ts';
+import type { ArenaRow } from './arena.ts';
+import { isTimeControl } from '../shared/protocol.ts';
 import { expectedAcpl } from './analysis.ts';
 import { scores } from './fairplay.ts';
 
@@ -165,6 +167,17 @@ export function createApp(dbFile?: string): App {
     if (!r) return void res.status(400).json({ error: 'Unknown puzzle.' });
     res.json(r);
   });
+  // ----- arena tournaments -----
+  app.get('/api/arenas', auth, (req, res) => {
+    hub.arenas.ensureScheduled();
+    const list = (rows: ArenaRow[]) => rows.map(a => hub.arenas.view(a.id, 3)!);
+    res.json({ open: list(hub.arenas.open()), recent: list(hub.arenas.recent()), mine: hub.arenas.activeFor(me(req).id) });
+  });
+  app.get('/api/arenas/:id', auth, (req, res) => {
+    const v = hub.arenas.view(String(req.params.id));
+    if (!v) return void res.status(404).json({ error: 'Arena not found.' });
+    res.json(v);
+  });
   // ----- the daily puzzle -----
   const daily = new Daily(db);
   app.get('/api/daily', auth, (req, res) => res.json(daily.view(me(req).id)));
@@ -238,6 +251,14 @@ export function createApp(dbFile?: string): App {
 
   // ----- fair-play review (admins only) -----
   const admin = (req: Request, res: Response, next: NextFunction) => (isAdmin(me(req)) ? next() : void res.status(403).json({ error: 'Reviewers only.' }));
+  // Admins can start an arena whenever they like (for a test night with friends), as well as the hourly ones.
+  app.post('/api/arenas', auth, admin, (req, res) => {
+    const { tc, minutes, startsIn } = req.body ?? {};
+    if (!isTimeControl(tc) || ![15, 30, 45, 60].includes(minutes) || ![0, 2, 5, 10, 15, 30].includes(startsIn)) return void res.status(400).json({ error: 'Pick a clock, a length and a start time.' });
+    const a = hub.arenas.create({ tc, minutes, startsAt: Date.now() + startsIn * 60_000, by: me(req).id });
+    res.json(hub.arenas.view(a.id));
+  });
+
   app.get('/api/review', auth, admin, (_req, res) => {
     const flags = db.prepare(`SELECT a.*, u.username, u.banned, g.tc, g.result, g.ended_at, g.white_rating, g.black_rating, g.moves, g.camera,
         w.username AS white_name, b.username AS black_name

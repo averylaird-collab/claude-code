@@ -6,6 +6,7 @@ import { useLive } from './live.tsx';
 import { Challenges } from './Friends.tsx';
 import { InstallCard } from './Install.tsx';
 import { MiniBoard } from './Board.tsx';
+import { ArenaCard } from './Arena.tsx';
 import { Chess } from 'chess.js';
 import { SuspensionCard } from './Suspension.tsx';
 import { Arrow, Bolt, Check, Hourglass, Pawn, Scale, Shield, Timer, Trend } from './Icons.tsx';
@@ -147,6 +148,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
 
         <aside className="stack">
           {!me.guest && <Challenges me={me} />}
+          <ArenaCard me={me} />
           <DailyCard />
           {me.guest ? (
           <section className="card guest-card">

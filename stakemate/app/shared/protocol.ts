@@ -30,7 +30,8 @@ export interface GameView {
   tc: GameClock;
   perf: Perf;
   rated: boolean;
-  source: 'queue' | 'friend' | 'bot';
+  source: 'queue' | 'friend' | 'bot' | 'arena';
+  arena?: { id: string; name: string }; // set for arena tournament games
   camera?: boolean; // camera-checked match
   /** Camera-checked matches: a side whose pictures have stopped, and when (server time) they lose unless they resume. */
   cameraOff?: { w?: number; b?: number };
@@ -52,6 +53,16 @@ export interface GameView {
   firstMoveDeadline?: number; // epoch ms: abort if the side to move hasn't made its first move
 }
 
+/** Arena tournaments (server/arena.ts). */
+export interface ArenaStanding {
+  rank: number; userId: number; name: string; rating: number; score: number; games: number; wins: number; draws: number; losses: number;
+  fire: boolean; sheet: string; active: boolean; paused: boolean;
+}
+export interface ArenaView {
+  id: string; name: string; tc: TimeControl; startsAt: number; endsAt: number; status: 'created' | 'started' | 'finished'; serverNow: number;
+  players: number; playing: number; standings: ArenaStanding[];
+}
+
 export interface ChallengeView { id: string; from: { id: number; name: string }; to: { id: number; name: string }; tc: TimeControl; camera?: boolean; expiresAt: number }
 
 export type ClientMsg =
@@ -67,7 +78,10 @@ export type ClientMsg =
   | { t: 'challenge'; to: number; tc: TimeControl; camera?: boolean }
   | { t: 'challenge-accept'; id: string }
   | { t: 'challenge-decline'; id: string }
-  | { t: 'challenge-cancel'; id: string };
+  | { t: 'challenge-cancel'; id: string }
+  | { t: 'arena-join'; id: string }
+  | { t: 'arena-pause'; id: string }
+  | { t: 'arena-watch'; id: string; on: boolean };
 
 export type ServerMsg =
   | { t: 'hello'; userId: number; activeGameId: string | null }
@@ -77,4 +91,5 @@ export type ServerMsg =
   | { t: 'challenge'; challenge: ChallengeView }
   | { t: 'challenge-update'; id: string; status: 'accepted' | 'declined' | 'cancelled' | 'expired' }
   | { t: 'presence'; userId: number; online: boolean }
+  | { t: 'arena'; arena: ArenaView }
   | { t: 'error'; message: string };

@@ -66,6 +66,20 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
       rating INTEGER NOT NULL, played INTEGER NOT NULL, solved INTEGER NOT NULL, streak INTEGER NOT NULL, best INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS arenas (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, tc TEXT NOT NULL,
+      starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, status TEXT NOT NULL,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+    );
+    CREATE TABLE IF NOT EXISTS arena_players (
+      arena_id TEXT NOT NULL REFERENCES arenas(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      score INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0,
+      streak INTEGER NOT NULL DEFAULT 0, sheet TEXT NOT NULL DEFAULT '',
+      paused INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL,
+      PRIMARY KEY (arena_id, user_id)
+    );
     CREATE TABLE IF NOT EXISTS daily_puzzle (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       day TEXT NOT NULL,
@@ -160,7 +174,8 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
   // Extra fair-play measurements, as JSON, shown to reviewers.
   addCols('analysis', { details: "TEXT NOT NULL DEFAULT '{}'" });
   addCols('games', { camera: 'INTEGER NOT NULL DEFAULT 0' });
-  addCols('games', { review: 'TEXT' }); // game review for players (server/review.ts), JSON
+  addCols('games', { review: 'TEXT' });
+  addCols('games', { arena_id: 'TEXT' }); // the arena tournament a game was part of // game review for players (server/review.ts), JSON
   // When the player confirmed they are 18+ and agreed to camera recording.
   addCols('users', { camera_consent_at: 'INTEGER' });
   // The current suspension: when, why (shown to the player), who decided, and the game it was about.

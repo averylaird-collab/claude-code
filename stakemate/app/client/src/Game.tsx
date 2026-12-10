@@ -178,7 +178,7 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
       </div>
       <section className="card">
         <h2>{shown.ended ? headline : myColor ? (canMove ? 'Your move' : botThinking ? 'Stockfish is thinking' : "Opponent's move") : 'Watching'}</h2>
-        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.camera ? 'Camera-checked · ' : ''}${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual · not rated' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
+        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.camera ? 'Camera-checked · ' : ''}${g?.arena ? g.arena.name + ' · ' : ''}${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual · not rated' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
         {playing && !g!.clockRunning && firstMoveLeft > 0 && (
           <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
         )}
@@ -261,9 +261,13 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
         {shown.ended && (
           <div className="row" style={{ marginTop: 14 }}>
             {myColor && shown.bot && <button type="button" className="primary" onClick={() => live.send({ t: 'bot', level: shown.bot!.level, tc: shown.tc, color: myColor })}>Rematch</button>}
-            {myColor && !shown.bot && !g?.camera && shown.tc !== 'none' && <button type="button" className="primary" onClick={() => { live.send({ t: 'queue', tc: shown.tc as Exclude<GameClock, 'none'> }); go('play'); }}>New {shown.tc} game</button>}
+            {myColor && g?.arena && <button type="button" className="primary" onClick={() => go('arena/' + g.arena!.id)}>Back to the arena</button>}
+            {myColor && !shown.bot && !g?.camera && !g?.arena && shown.tc !== 'none' && <button type="button" className="primary" onClick={() => { live.send({ t: 'queue', tc: shown.tc as Exclude<GameClock, 'none'> }); go('play'); }}>New {shown.tc} game</button>}
             <button type="button" onClick={() => go('play')}>Back to Play</button>
           </div>
+        )}
+        {shown.ended && myColor && g?.arena && shown.result !== 'aborted' && (
+          <p className="note">Your next arena game starts in a few seconds. <button type="button" className="linkbtn" onClick={() => live.send({ t: 'arena-pause', id: g.arena!.id })}>Pause the arena</button></p>
         )}
         {!shown.bot && <p className="fp"><i />Fair-play check by Stockfish after the game.</p>}
       </section>

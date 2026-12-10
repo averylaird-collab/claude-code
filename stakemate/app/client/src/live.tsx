@@ -1,6 +1,6 @@
 // One WebSocket per tab, shared by every screen: queue state, live games, friend challenges.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ClientMsg, ServerMsg, GameView, ChallengeView, TimeControl } from '../../shared/protocol.ts';
+import type { ClientMsg, ServerMsg, GameView, ChallengeView, TimeControl, ArenaView } from '../../shared/protocol.ts';
 
 export interface Received { game: GameView; at: number } // `at` = our clock when it arrived, so clocks don't depend on clock sync
 interface Live {
@@ -10,6 +10,7 @@ interface Live {
   challenges: ChallengeView[];
   activeGameId: string | null;
   online: Record<number, boolean>; // live presence updates for friends
+  arenas: Record<string, { arena: ArenaView; at: number }>; // live arena standings
   error: string | null;
   send(m: ClientMsg): void;
   clearError(): void;
@@ -25,6 +26,7 @@ export function LiveProvider({ userId, children, onGameStart }: { userId: number
   const [activeGameId, setActive] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState<Record<number, boolean>>({});
+  const [arenas, setArenas] = useState<Live['arenas']>({});
   const ws = useRef<WebSocket | null>(null);
   const startRef = useRef(onGameStart); startRef.current = onGameStart;
 
@@ -49,6 +51,7 @@ export function LiveProvider({ userId, children, onGameStart }: { userId: number
         }
         else if (m.t === 'challenge') setChallenges(cs => [...cs.filter(c => c.id !== m.challenge.id), m.challenge]);
         else if (m.t === 'challenge-update') setChallenges(cs => cs.filter(c => c.id !== m.id));
+        else if (m.t === 'arena') setArenas(a => ({ ...a, [m.arena.id]: { arena: m.arena, at: Date.now() } }));
         else if (m.t === 'presence') setOnline(o => ({ ...o, [m.userId]: m.online }));
         else if (m.t === 'error') setError(m.message);
       };
@@ -65,5 +68,5 @@ export function LiveProvider({ userId, children, onGameStart }: { userId: number
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(null), 4500); return () => clearTimeout(t); }, [error]);
 
   const send = (m: ClientMsg) => { if (ws.current?.readyState === 1) ws.current.send(JSON.stringify(m)); else setError('Reconnecting… try again in a moment.'); };
-  return <Ctx.Provider value={{ connected, queue, games, challenges, activeGameId, online, error, send, clearError: () => setError(null) }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ connected, queue, games, challenges, activeGameId, online, arenas, error, send, clearError: () => setError(null) }}>{children}</Ctx.Provider>;
 }

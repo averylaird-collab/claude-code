@@ -171,6 +171,7 @@ export function FairPlay() {
         <li>Using opening books, databases or notes while playing.</li>
         <li>Having more than one account, or letting someone else play on yours.</li>
         <li>Losing on purpose to lower your rating ("sandbagging").</li>
+        <li>In arenas: losing or drawing on purpose to help another player's score, or arranging results with them.</li>
         <li>Arranging results with other players, or deliberately losing to a friend.</li>
         <li>Exploiting bugs to win games or change ratings.</li>
       </ul>
