@@ -147,11 +147,26 @@ export function SettingsPage({ me, onSignedOut }: { me: Me; onSignedOut(): void 
           <section className="card">
             <h2>Account</h2>
             <div className="stat"><span>Username</span><b>{me.username}</b></div>
-            <div style={{ marginTop: 12 }}><ChangePassword /></div>
-            <div className="row" style={{ marginTop: 12 }}>
-              <button type="button" onClick={async () => { await api('/logout', {}); onSignedOut(); }}>Log out</button>
-              <button type="button" className="danger" onClick={() => { setDel(true); setPw(''); setErr(''); }}>Delete account</button>
-            </div>
+            {me.guest ? (
+              <>
+                <p className="sub" style={{ marginTop: 10 }}>You're playing as a guest. Create a free account to get a rating, add friends and keep your games.</p>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <a className="primary btnlink" href="#/join">Create account</a>
+                  <button type="button" onClick={async () => {
+                    if (!confirm("Leave this guest account? You won't be able to come back to it.")) return;
+                    await api('/logout', {}); onSignedOut();
+                  }}>Leave guest account</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ marginTop: 12 }}><ChangePassword /></div>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button type="button" onClick={async () => { await api('/logout', {}); onSignedOut(); }}>Log out</button>
+                  <button type="button" className="danger" onClick={() => { setDel(true); setPw(''); setErr(''); }}>Delete account</button>
+                </div>
+              </>
+            )}
           </section>
 
           <section className="card">

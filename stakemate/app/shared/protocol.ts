@@ -55,7 +55,7 @@ export interface GameView {
 export interface ChallengeView { id: string; from: { id: number; name: string }; to: { id: number; name: string }; tc: TimeControl; camera?: boolean; expiresAt: number }
 
 export type ClientMsg =
-  | { t: 'queue'; tc: TimeControl; camera?: boolean }
+  | { t: 'queue'; tc: TimeControl; camera?: boolean; casual?: boolean }
   | { t: 'bot'; level: number; tc: GameClock; color: Color | 'random' }
   | { t: 'unqueue' }
   | { t: 'move'; gameId: string; uci: string }
@@ -71,7 +71,7 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'hello'; userId: number; activeGameId: string | null }
-  | { t: 'queue'; status: 'searching'; tc: TimeControl; camera?: boolean; band: number; waitedMs: number }
+  | { t: 'queue'; status: 'searching'; tc: TimeControl; camera?: boolean; casual?: boolean; band: number; waitedMs: number }
   | { t: 'queue'; status: 'idle' }
   | { t: 'game'; game: GameView }
   | { t: 'challenge'; challenge: ChallengeView }

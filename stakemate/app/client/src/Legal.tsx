@@ -38,6 +38,7 @@ export function Terms() {
         <li>You must be at least 13 years old. If you are under 18, you should have a parent's or guardian's permission.</li>
         <li>One account per person. Don't create extra accounts, share your account or let someone else play on it. If your account is suspended, don't open a new one: appeal instead. New accounts linked to a suspended player are closed too.</li>
         <li>Give a real email address and keep your password private. You are responsible for what happens on your account.</li>
+        <li>You can play as a guest without an account. Guests play the computer and casual (unrated) games, and these terms and the Fair Play rules apply to them too. A guest account can't be recovered once you leave it or lose your login cookie.</li>
         <li>Camera-checked matches are for players 18 or older only.</li>
       </ul>
 
@@ -97,6 +98,7 @@ export function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Account details:</b> your username, email address and password. Your password is stored only in scrambled form (a bcrypt hash), so we can't read it.</li>
+        <li><b>Guest accounts:</b> if you play as a guest, we make up a name for you (like Guest-482913) and keep your games and a login cookie, but no email or password. Leaving the guest account ends it; a guest account with no games against people is deleted once its login expires after 30 days. Creating an account from a guest keeps its games.</li>
         <li><b>Games and activity:</b> the games you play (every move, the clock, the result), your ratings, your friends list and the challenges you send or receive.</li>
         <li><b>Fair-play data:</b> the results of computer analysis of your rated games (accuracy figures, any flags and our reviewers' decisions); how long you took over each move; and how many times your game page was hidden or lost focus while it was your move in a rated game (your browser tells us the count, not what else you were doing).</li>
         <li><b>Camera-checked matches (only if you choose one):</b> during the game, your browser sends us a small picture from your webcam and a picture of your whole screen every 10 seconds, plus a screen picture when you leave the game page. Pictures show whatever your camera and screen show, so keep private things off your screen. We also record whether your camera looked covered and whether a second monitor was connected. We don't record sound, and we don't use face recognition or create face scans or other biometric data.</li>

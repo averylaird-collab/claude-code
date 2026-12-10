@@ -1,7 +1,10 @@
 // Rating-band matchmaking: start within 50 points, widen by 50 every 15 seconds, never beyond MAX_BAND.
 import type { TimeControl } from '../shared/protocol.ts';
 
-export interface QueueEntry { userId: number; tc: TimeControl; rating: number; joinedAt: number; camera?: boolean }
+export interface QueueEntry { userId: number; tc: TimeControl; rating: number; joinedAt: number; camera?: boolean; casual?: boolean }
+
+/** Casual games don't change ratings, so they may pair across a wider gap. */
+export const CASUAL_BAND = 400;
 
 export const START_BAND = 50, BAND_STEP = 50, STEP_MS = 15_000;
 export const maxBand = () => Number(process.env.MAX_BAND) || 150;
@@ -24,9 +27,10 @@ export class MatchQueue {
       if (used.has(a.userId)) continue;
       let best: QueueEntry | null = null;
       for (const b of waiting) {
-        if (b.userId === a.userId || used.has(b.userId) || b.tc !== a.tc || !!b.camera !== !!a.camera) continue;
+        if (b.userId === a.userId || used.has(b.userId) || b.tc !== a.tc || !!b.camera !== !!a.camera || !!b.casual !== !!a.casual) continue;
         const gap = Math.abs(a.rating - b.rating);
-        if (gap > Math.min(bandFor(now - a.joinedAt), bandFor(now - b.joinedAt))) continue;
+        const band = Math.min(bandFor(now - a.joinedAt), bandFor(now - b.joinedAt)) * (a.casual ? CASUAL_BAND / maxBand() : 1);
+        if (gap > band) continue;
         if (!best || gap < Math.abs(a.rating - best.rating)) best = b;
       }
       if (best) { used.add(a.userId); used.add(best.userId); out.push([a, best]); }

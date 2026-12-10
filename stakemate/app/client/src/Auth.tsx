@@ -59,6 +59,7 @@ export function Auth({ onIn }: { onIn(m: Me): void }) {
           <button className="primary" disabled={busy}>{mode === 'signup' ? 'Create account' : mode === 'login' ? 'Log in' : busy ? 'Sending…' : 'Send reset link'}</button>
         </form>
         )}
+        {mode !== 'forgot' && <GuestButton onIn={onIn} />}
         <p className="note">
           {mode === 'signup' ? 'Already have an account? ' : mode === 'login' ? 'New here? ' : 'Remembered it? '}
           <button type="button" className="linkbtn" onClick={() => switchTo(mode === 'login' ? 'signup' : 'login')}>
@@ -114,5 +115,57 @@ export function ResetPassword({ token, onIn }: { token: string; onIn(m: Me): voi
       </div>
       </div>
     </main>
+  );
+}
+
+/** Skip sign-up: play the computer and casual games under a made-up name. */
+function GuestButton({ onIn }: { onIn(m: Me): void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { onIn(await api<Me>('/guest', { agree: true })); }
+    catch (x) { setErr((x as Error).message); setBusy(false); }
+  };
+  return (
+    <div className="guest">
+      <div className="or"><span>or</span></div>
+      <button type="button" className="guest-btn" disabled={busy} onClick={go}>{busy ? 'Starting…' : 'Play as a guest'}</button>
+      <p className="note">No account needed. Play the computer and casual games; your games aren't rated. By playing you confirm you're at least 13 and agree to the <a href="#/terms" target="_blank">Terms</a> and <a href="#/privacy" target="_blank">Privacy Policy</a>.</p>
+      {err && <p className="err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** A guest creates a real account (#/join): same games, now with a rating, friends and a password. */
+export function ClaimAccount({ me, onIn }: { me: Me; onIn(m: Me): void }) {
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!me.guest) return <section className="card"><h2>You already have an account</h2><p className="sub"><a href="#/play">Back to Play</a></p></section>;
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    const f: Record<string, unknown> = Object.fromEntries(new FormData(e.currentTarget));
+    f.agree = f.agree === 'on';
+    try { onIn(await api<Me>('/guest/claim', f)); }
+    catch (x) { setErr((x as Error).message); setBusy(false); }
+  };
+  return (
+    <div className="auth" style={{ marginTop: 0 }}>
+      <div className="card">
+        <h2>Save your progress</h2>
+        <p className="sub">Create a free account to get a rating, play rated games, add friends and keep the games you've played as {me.username}.</p>
+        <form onSubmit={submit}>
+          <label>Username<input name="username" autoComplete="username" required minLength={3} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,19}" autoFocus /></label>
+          <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+          <label>Password<input name="password" type="password" autoComplete="new-password" required minLength={8} /></label>
+          <label className="agree"><input type="checkbox" name="agree" required />
+            <span>I'm at least 13 years old and I agree to the <a href="#/terms" target="_blank">Terms of Service</a> and <a href="#/privacy" target="_blank">Privacy Policy</a>.</span>
+          </label>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="primary" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
+        </form>
+        <p className="note"><a href="#/play" className="linkbtn">Keep playing as a guest</a></p>
+      </div>
+    </div>
   );
 }

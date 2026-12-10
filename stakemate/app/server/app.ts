@@ -46,18 +46,42 @@ export function createApp(dbFile?: string): App {
     (req as Request & { user: User }).user = u; next();
   };
   const me = (req: Request) => (req as Request & { user: User }).user;
+  /** Friends, camera matches and appeals need a real account, not a guest one. */
+  const member = (req: Request, res: Response, next: NextFunction) => {
+    if (me(req).is_guest) return void res.status(403).json({ error: 'Create a free account to use this.' });
+    next();
+  };
   const setSession = (res: Response, userId: number) => (store.noteNetwork(userId, res.req.ip), res.cookie(COOKIE, store.createSession(userId), { httpOnly: true, sameSite: 'lax', secure: prod(), maxAge: 30 * 864e5, path: '/' }));
-  const profile = (u: User) => ({ id: u.id, username: u.username, banned: !!u.banned, admin: isAdmin(u), suspension: store.suspension(u.id),
+  const profile = (u: User) => ({ id: u.id, username: u.username, guest: !!u.is_guest, banned: !!u.banned, admin: isAdmin(u), suspension: store.suspension(u.id),
     ratings: { blitz: store.ratingView(u.id, 'blitz'), rapid: store.ratingView(u.id, 'rapid') } });
 
   // ----- accounts -----
   const authLimit = limiter(10, 60_000);
   // New accounts per connection per hour: enough for friends sharing Wi-Fi, too few for a farm of second accounts.
   const signupLimit = limiter(Number(process.env.SIGNUP_LIMIT) || 8, 60 * 60_000);
+  // Play without an account: a guest gets a made-up name and can play the computer and casual games.
+  const guestLimit = limiter(Number(process.env.GUEST_LIMIT) || 20, 60 * 60_000);
+  app.post('/api/guest', authLimit, guestLimit, (req, res) => {
+    if (req.body?.agree !== true) return void res.status(400).json({ error: 'Please confirm you are at least 13 and agree to the Terms and Privacy Policy.' });
+    const u = store.createGuest();
+    setSession(res, u.id); res.json(profile(u));
+  });
+  // A guest creates a real account and keeps their games.
+  app.post('/api/guest/claim', auth, authLimit, async (req, res) => {
+    if (!me(req).is_guest) return void res.status(400).json({ error: 'You already have an account.' });
+    const { username, email, password, agree } = req.body ?? {};
+    if (agree !== true) return void res.status(400).json({ error: 'Please confirm you are at least 13 and agree to the Terms and Privacy Policy.' });
+    if (typeof username !== 'string' || !USERNAME_RE.test(username) || /^guest-/i.test(username)) return void res.status(400).json({ error: "Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number, and can't start with \"Guest-\"." });
+    if (typeof email !== 'string' || !EMAIL_RE.test(email) || email.length > 200) return void res.status(400).json({ error: 'Enter a valid email address.' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
+    if (store.userByName(username)) return void res.status(409).json({ error: 'That username is taken.' });
+    try { res.json(profile(await store.claimGuest(me(req).id, username, email, password))); }
+    catch { res.status(409).json({ error: 'An account with that email already exists.' }); }
+  });
   app.post('/api/signup', authLimit, signupLimit, async (req, res) => {
     const { username, email, password, agree } = req.body ?? {};
     if (agree !== true) return void res.status(400).json({ error: 'Please confirm you are at least 13 and agree to the Terms and Privacy Policy.' });
-    if (typeof username !== 'string' || !USERNAME_RE.test(username)) return void res.status(400).json({ error: 'Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number.' });
+    if (typeof username !== 'string' || !USERNAME_RE.test(username) || /^guest-/i.test(username)) return void res.status(400).json({ error: "Usernames are 3 to 20 letters, numbers, _ or -, starting with a letter or number, and can't start with \"Guest-\"." });
     if (typeof email !== 'string' || !EMAIL_RE.test(email) || email.length > 200) return void res.status(400).json({ error: 'Enter a valid email address.' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 200) return void res.status(400).json({ error: 'Passwords need at least 8 characters.' });
     if (store.userByName(username)) return void res.status(409).json({ error: 'That username is taken.' });
@@ -74,7 +98,11 @@ export function createApp(dbFile?: string): App {
     setSession(res, u.id); res.json(profile(u));
   });
   app.post('/api/logout', (req, res) => {
-    const t = readCookie(req.headers.cookie, COOKIE); if (t) store.deleteSession(t);
+    const t = readCookie(req.headers.cookie, COOKIE);
+    // A guest can't log back in, so leaving ends the guest account (its finished games stay, under an anonymous name).
+    const u = userOf(req);
+    if (u?.is_guest) { hub.removeUser(u.id); store.deleteAccount(u.id); }
+    else if (t) store.deleteSession(t);
     res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true });
   });
   app.get('/api/me', auth, (req, res) => res.json(profile(me(req))));
@@ -143,7 +171,7 @@ export function createApp(dbFile?: string): App {
   });
 
   // ----- friends -----
-  app.get('/api/friends', auth, (req, res) => {
+  app.get('/api/friends', auth, member, (req, res) => {
     const uid = me(req).id, rows = store.friendRows(uid);
     const other = (r: (typeof rows)[number]) => (r.from_id === uid ? { id: r.to_id, name: r.to_name } : { id: r.from_id, name: r.from_name });
     res.json({
@@ -152,13 +180,13 @@ export function createApp(dbFile?: string): App {
       outgoing: rows.filter(r => r.status === 'pending' && r.from_id === uid).map(other),
     });
   });
-  app.post('/api/friends', auth, limiter(30, 60_000), (req, res) => {
+  app.post('/api/friends', auth, member, limiter(30, 60_000), (req, res) => {
     const target = typeof req.body?.username === 'string' ? store.userByName(req.body.username.trim()) : null;
-    if (!target || target.deleted_at) return void res.status(404).json({ error: 'No player with that username.' });
+    if (!target || target.deleted_at || target.is_guest) return void res.status(404).json({ error: 'No player with that username.' });
     if (target.id === me(req).id) return void res.status(400).json({ error: "You can't add yourself." });
     res.json({ status: store.requestFriend(me(req).id, target.id) });
   });
-  app.post('/api/friends/:id/accept', auth, (req, res) => res.json({ ok: store.acceptFriend(me(req).id, Number(req.params.id)) }));
+  app.post('/api/friends/:id/accept', auth, member, (req, res) => res.json({ ok: store.acceptFriend(me(req).id, Number(req.params.id)) }));
   app.delete('/api/friends/:id', auth, (req, res) => { store.removeFriend(me(req).id, Number(req.params.id)); res.json({ ok: true }); });
 
   // ----- site stats for the lobby -----
@@ -214,7 +242,7 @@ export function createApp(dbFile?: string): App {
   });
 
   // ----- suspensions and appeals -----
-  app.post('/api/appeal', auth, limiter(5, 60 * 60_000), (req, res) => {
+  app.post('/api/appeal', auth, member, limiter(5, 60 * 60_000), (req, res) => {
     const s = store.suspension(me(req).id);
     if (!s) return void res.status(400).json({ error: 'Your account is not suspended.' });
     if (s.appeal) return void res.status(409).json({ error: 'You have already appealed this suspension.' });
@@ -268,7 +296,7 @@ export function createApp(dbFile?: string): App {
   });
 
   // ----- camera-checked matches -----
-  app.post('/api/proctor/consent', auth, (req, res) => {
+  app.post('/api/proctor/consent', auth, member, (req, res) => {
     if (req.body?.adult !== true || req.body?.agree !== true) return void res.status(400).json({ error: 'Confirm you are 18 or older and agree to the camera recording.' });
     store.setCameraConsent(me(req).id); res.json({ ok: true });
   });

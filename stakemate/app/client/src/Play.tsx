@@ -66,7 +66,9 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
   const live = useLive();
   const [tc, setTc] = useState<TimeControl>(() => { const v = localStorage.getItem('sm.tc'); return v && v in TIME_CONTROLS ? (v as TimeControl) : '5+0'; });
   const [stats, setStats] = useState<Stats | null>(null);
-  const [camera, setCamera] = useState(() => localStorage.getItem('sm.camera') === '1' && cameraSupported());
+  const [cameraPref, setCamera] = useState(() => localStorage.getItem('sm.camera') === '1' && cameraSupported());
+  const [casualPref, setCasual] = useState(() => localStorage.getItem('sm.casual') === '1');
+  const casual = !!me.guest || (casualPref && !cameraPref), camera = !me.guest && cameraPref && !casual;
   const cam = useCameraGate();
   const [recent, setRecent] = useState<Profile['games']>([]);
   const [, tick] = useState(0);
@@ -86,7 +88,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
     <>
       <header className="hero">
         <p className="eyebrow">{greeting()}</p>
-        <h1>{me.suspension ? <>Hello, <em>{me.username}</em></> : <>Ready for a game, <em>{me.username}</em>?</>}</h1>
+        <h1>{me.suspension ? <>Hello, <em>{me.username}</em></> : me.guest ? <>Ready for a game?</> : <>Ready for a game, <em>{me.username}</em>?</>}</h1>
         {stats && (
           <div className="live-stats" aria-label="Right now on Prizemate">
             <span><i />{stats.online} online</span>
@@ -101,7 +103,13 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
         <div className="stack">
         <section className="card">
           <h2>Choose your clock</h2>
-          <p className="sub">You'll be paired with a player close to your rating.</p>
+          <p className="sub">{casual ? "You'll be paired with a player near your level. Casual games don't change ratings." : "You'll be paired with a player close to your rating."}</p>
+          {!me.guest && (
+            <div className="seg" role="group" aria-label="Rated or casual">
+              <button type="button" aria-pressed={!casual} onClick={() => { setCasual(false); localStorage.setItem('sm.casual', '0'); }}>Rated</button>
+              <button type="button" aria-pressed={casual} onClick={() => { setCasual(true); setCamera(false); localStorage.setItem('sm.casual', '1'); localStorage.setItem('sm.camera', '0'); }}>Casual</button>
+            </div>
+          )}
           <div className="tcs" role="group" aria-label="Time control">
             {(Object.keys(TIME_CONTROLS) as TimeControl[]).map(k => {
               const { name, detail, Icon } = TC_INFO[k];
@@ -117,24 +125,39 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
           </div>
           <div className="go">
             <button className="primary" type="button" disabled={!live.connected || !!blocked}
-              onClick={() => (camera ? cam.gate(() => live.send({ t: 'queue', tc, camera: true })) : live.send({ t: 'queue', tc }))}>
-              Play {tc}{camera ? ' on camera' : ''} <Arrow />
+              onClick={() => (camera ? cam.gate(() => live.send({ t: 'queue', tc, camera: true })) : live.send({ t: 'queue', tc, casual }))}>
+              Play {tc}{camera ? ' on camera' : casual ? ' casual' : ''} <Arrow />
             </button>
-            <p>{blocked ?? <>Matched within ±50 of your {perf} rating of <b>{r.rating}</b>{camera ? ', with another player on camera' : ''}, widening slowly if needed.</>}</p>
+            <p>{blocked ?? (casual
+              ? <>Matched with someone near your level, guests included. Nobody's rating changes.</>
+              : <>Matched within ±50 of your {perf} rating of <b>{r.rating}</b>{camera ? ', with another player on camera' : ''}, widening slowly if needed.</>)}</p>
           </div>
-          <label className="toggle camtoggle">
+          {!me.guest && <label className="toggle camtoggle">
             <span><b><Shield className="ic" /> Camera-checked match</b><small>{cameraSupported()
               ? `Webcam on and whole screen shared, recorded for fair-play review. Cash matches of $${CAMERA.highStakesUsd}+ will work this way: try it free now. Computer only, 18+.`
               : 'Needs a computer with a webcam: phones and tablets can\'t share their screen.'}</small></span>
             <button type="button" role="switch" aria-checked={camera} aria-label="Camera-checked match" disabled={!cameraSupported()}
-              onClick={() => { setCamera(!camera); localStorage.setItem('sm.camera', camera ? '0' : '1'); }}><i /></button>
-          </label>
+              onClick={() => { setCamera(!camera); localStorage.setItem('sm.camera', camera ? '0' : '1'); if (!camera) { setCasual(false); localStorage.setItem('sm.casual', '0'); } }}><i /></button>
+          </label>}
         </section>
         <ComputerCard disabled={blocked} />
         </div>
 
         <aside className="stack">
-          <Challenges me={me} />
+          {!me.guest && <Challenges me={me} />}
+          {me.guest ? (
+          <section className="card guest-card">
+            <h2>Playing as a guest</h2>
+            <p className="sub">You're <b>{me.username}</b>. Guests play the computer and casual games.</p>
+            <ul className="mini guest-perks">
+              <li>Get a rating and play rated games</li>
+              <li>Add friends and challenge them</li>
+              <li>Keep your games and settings on any device</li>
+            </ul>
+            <a className="primary btnlink" href="#/join">Create a free account</a>
+            <p className="note">It takes a few seconds, and you keep the games you've played.</p>
+          </section>
+          ) : (
           <section className="card">
             <h2>Your ratings</h2>
             <div className="ratings">
@@ -165,6 +188,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
               </>
             ) : <p className="note">Your first games move your rating the most. It settles after about 10 to 15 games.</p>}
           </section>
+          )}
           <InstallCard />
         </aside>
       </div>
@@ -181,7 +205,7 @@ export function Play({ me, onMe }: { me: Me; onMe(): void }) {
           <div className="dlg" role="dialog" aria-label="Finding an opponent" style={{ textAlign: 'center' }}>
             <div className="rings"><Pawn /></div>
             <h3>Finding an opponent</h3>
-            <p className="sub" style={{ margin: '4px 0 0' }}>{q.tc}{q.camera ? ' · camera-checked' : ''} · within ±{q.band} of your rating</p>
+            <p className="sub" style={{ margin: '4px 0 0' }}>{q.tc}{q.camera ? ' · camera-checked' : ''}{q.casual ? ' · casual · near your level' : ` · within ±${q.band} of your rating`}</p>
             <p className="timer">{fmtWait(Date.now() - q.since)}</p>
             <div className="row"><button type="button" onClick={() => { live.send({ t: 'unqueue' }); if (q.camera) stopCamera(); }}>Cancel</button></div>
           </div>

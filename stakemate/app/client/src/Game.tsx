@@ -150,7 +150,7 @@ export function GamePage({ id, me, onEnd }: { id: string; me: Me; onEnd(): void 
       </div>
       <section className="card">
         <h2>{shown.ended ? headline : myColor ? (canMove ? 'Your move' : botThinking ? 'Stockfish is thinking' : "Opponent's move") : 'Watching'}</h2>
-        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.camera ? 'Camera-checked · ' : ''}${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual (3 rated games a day per opponent)' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
+        <p className="sub">{shown.tc === 'none' ? 'No clock' : shown.tc} · {shown.bot ? `Computer level ${shown.bot.level} · not rated` : `${g?.camera ? 'Camera-checked · ' : ''}${g?.source === 'friend' ? 'Friend challenge · ' : ''}${g && !g.rated ? 'Casual · not rated' : 'Rated'}`}{shown.ended && shown.reason ? ` · ${REASON[shown.reason] ?? shown.reason}` : ''}</p>
         {playing && !g!.clockRunning && firstMoveLeft > 0 && (
           <p className="note">{g!.turn === myColor ? 'Make your first move' : 'Waiting for the first move'} — {Math.ceil(firstMoveLeft / 1000)} s before the game is aborted.</p>
         )}

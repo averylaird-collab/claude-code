@@ -141,6 +141,7 @@ export function openDb(file = process.env.DB_FILE || 'data/stakemate.db'): DB {
   // When the player confirmed they are 18+ and agreed to camera recording.
   addCols('users', { camera_consent_at: 'INTEGER' });
   // The current suspension: when, why (shown to the player), who decided, and the game it was about.
+  addCols('users', { is_guest: 'INTEGER NOT NULL DEFAULT 0' });
   addCols('users', { banned_at: 'INTEGER', ban_reason: 'TEXT', banned_by: 'INTEGER', ban_game: 'TEXT' });
   return db;
 }

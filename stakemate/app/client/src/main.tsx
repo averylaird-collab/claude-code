@@ -10,7 +10,7 @@ import './style.css';
 import './settings.ts'; // applies the saved light/dark choice before the first paint
 import { api, type Me } from './api.ts';
 import { LiveProvider, useLive } from './live.tsx';
-import { Auth, ResetPassword } from './Auth.tsx';
+import { Auth, ResetPassword, ClaimAccount } from './Auth.tsx';
 import { Play } from './Play.tsx';
 import { GamePage } from './Game.tsx';
 import { FriendsPage } from './Friends.tsx';
@@ -47,21 +47,24 @@ function Shell({ me, setMe }: { me: Me; setMe(m: Me | null): void }) {
       <header className="top">
         <a className="brand" href="#/play"><Logo />Prizemate</a>
         <nav aria-label="Main">
-          {nav('play', 'Play')}{nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
+          {nav('play', 'Play')}{!me.guest && nav('friends', 'Friends', incoming)}{nav('u', 'Profile')}
           {me.admin && nav('review', 'Fair play')}{me.admin && nav('feedback', 'Feedback')}
         </nav>
         <div className="bal">
-          <span className="chip" title="Your blitz rating"><span>Blitz</span><b>{me.ratings.blitz.rating}</b></span>
+          {me.guest
+            ? <a className="chip join-chip" href="#/join"><b>Create account</b></a>
+            : <span className="chip" title="Your blitz rating"><span>Blitz</span><b>{me.ratings.blitz.rating}</b></span>}
           <a className={'gear' + (page === 'settings' ? ' on' : '')} href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
         </div>
       </header>
       {!live.connected && <div className="offline" role="status">Connecting to the game server…</div>}
       {live.activeGameId && page !== 'game'
         ? <div className="banner live">You have a game in progress. <a href={'#/game/' + live.activeGameId}>Back to the board</a></div>
-        : <div className="banner"><span><b>Free beta</b> · ratings only, no money yet</span></div>}
+        : <div className="banner"><span><b>Free beta</b> · {me.guest ? <>playing as a guest · <a href="#/join">save your progress</a></> : 'ratings only, no money yet'}</span></div>}
       <main>
         {page === 'game' && arg ? <GamePage id={arg} me={me} onEnd={refreshMe} />
-          : page === 'friends' ? <FriendsPage me={me} />
+          : page === 'join' ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/play'; }} />
+          : page === 'friends' ? (me.guest ? <ClaimAccount me={me} onIn={m => { setMe(m); location.hash = '#/friends'; }} /> : <FriendsPage me={me} />)
           : page === 'u' ? <ProfilePage name={arg || me.username} me={me} />
           : page === 'review' && me.admin ? <ReviewPage />
           : page === 'camera' && arg && me.admin ? <CameraReview id={arg} />

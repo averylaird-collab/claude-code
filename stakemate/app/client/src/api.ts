@@ -1,7 +1,7 @@
 import type { RatingView, Perf, TimeControl } from '../../shared/protocol.ts';
 
 export interface Suspension { at: number; reason: string; game: string | null; appealUntil: number; appeal: { status: 'open' | 'upheld' | 'overturned'; created_at: number; decided_at: number | null; note: string | null } | null }
-export interface Me { id: number; username: string; banned: boolean; admin: boolean; ratings: Record<Perf, RatingView>; suspension?: Suspension | null }
+export interface Me { id: number; username: string; guest?: boolean; banned: boolean; admin: boolean; ratings: Record<Perf, RatingView>; suspension?: Suspension | null }
 export interface GameRow {
   id: string; tc: TimeControl; perf: Perf; result: string; reason: string; source: string; ended_at: number;
   white_id: number; black_id: number; white_name: string; black_name: string;

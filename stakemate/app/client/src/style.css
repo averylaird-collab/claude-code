@@ -372,3 +372,18 @@ main+.site-footer{margin-top:-64px}
 .sound-try{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--soft)}
 .sound-try .chip{min-height:32px;padding:0 12px;font-size:13px;align-items:center;background:var(--card);color:var(--ink);cursor:pointer}
 .sound-try .chip:hover{border-color:var(--line2)}
+
+/* guests */
+.auth .guest{margin-top:18px}
+.auth .or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:14px}
+.auth .or::before,.auth .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.guest-btn{width:100%;min-height:50px;font-size:16px;font-weight:600}
+.auth .guest .note{text-align:center}
+.join-chip{text-decoration:none;border-color:var(--gold)}
+.join-chip b{font-size:13px}
+a.btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;padding:0 20px;border-radius:12px}
+.guest-card a.btnlink{width:100%;margin-top:6px}
+.guest-perks li{padding:8px 0;color:var(--ink)}
+.guest-perks li::before{content:"✓";color:var(--gold);font-weight:700;margin-right:10px}
+a.primary{background:var(--btn);border:1px solid var(--btn);color:var(--onBtn);font-weight:600}
+a.primary:hover{opacity:.88}

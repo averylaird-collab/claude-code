@@ -5,7 +5,7 @@ import type { DB } from './db.ts';
 import { START, PROVISIONAL_RD, type Glicko } from './glicko.ts';
 import type { Perf, RatingView } from '../shared/protocol.ts';
 
-export interface User { id: number; username: string; email: string; banned: number; created_at: number; deleted_at?: number | null }
+export interface User { id: number; username: string; email: string; banned: number; created_at: number; deleted_at?: number | null; is_guest?: number }
 /** Bump when the Terms or Privacy Policy change in a way players must accept again. */
 export const TERMS_VERSION = '2026-12-10';
 /** A suspended player can appeal once, within this many days. */
@@ -57,6 +57,35 @@ export class Store {
       .run(username, email.toLowerCase(), hash, now, TERMS_VERSION, now);
     return this.userById(Number(r.lastInsertRowid))!;
   }
+  /** A guest account: no email or password, a made-up name like Guest-482913. Plays the computer and casual games. */
+  createGuest(): User {
+    const now = Date.now();
+    for (let i = 0; i < 20; i++) {
+      const n = randomBytes(4).readUInt32BE() % 900000 + 100000;
+      try {
+        const r = this.db.prepare("INSERT INTO users (username, email, pass_hash, created_at, terms_version, terms_accepted_at, is_guest) VALUES (?, ?, '!', ?, ?, ?, 1)")
+          .run(`Guest-${n}`, `guest-${randomBytes(8).toString('hex')}@guest.invalid`, now, TERMS_VERSION, now);
+        return this.userById(Number(r.lastInsertRowid))!;
+      } catch { /* name taken: try another */ }
+    }
+    throw new Error('Could not make a guest name');
+  }
+  /** A guest signs up: same account (games kept), now with a real name, email and password. */
+  async claimGuest(userId: number, username: string, email: string, password: string): Promise<User> {
+    const hash = await bcrypt.hash(password, 10), now = Date.now();
+    this.db.prepare('UPDATE users SET username = ?, email = ?, pass_hash = ?, is_guest = 0, terms_version = ?, terms_accepted_at = ? WHERE id = ? AND is_guest = 1')
+      .run(username, email.toLowerCase(), hash, TERMS_VERSION, now, userId);
+    return this.userById(userId)!;
+  }
+  /** Guests who never finished a game against a person are removed once their login has expired (30 days). */
+  pruneGuests(now = Date.now()) {
+    const old = this.db.prepare(`SELECT u.id FROM users u WHERE u.is_guest = 1 AND u.created_at < ?
+      AND NOT EXISTS (SELECT 1 FROM games g WHERE g.white_id = u.id OR g.black_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?)`).all(now - 864e5, now) as { id: number }[];
+    let n = 0;
+    for (const { id } of old) { try { this.db.prepare('DELETE FROM users WHERE id = ?').run(id); n++; } catch { this.deleteAccount(id); } }
+    return n;
+  }
   /** Check a user's password (for sensitive actions like deleting the account). */
   async checkPassword(userId: number, password: string) {
     const row = this.db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(userId) as { pass_hash: string } | undefined;
@@ -99,10 +128,10 @@ export class Store {
     return this.userById(row.id);
   }
   userById(id: number): User | null {
-    return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE id = ?').get(id) as User | undefined) ?? null;
+    return (this.db.prepare('SELECT id, username, email, banned, created_at, deleted_at, is_guest FROM users WHERE id = ?').get(id) as User | undefined) ?? null;
   }
   userByName(name: string): User | null {
-    return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE username = ?').get(name) as User | undefined) ?? null;
+    return (this.db.prepare('SELECT id, username, email, banned, created_at, deleted_at, is_guest FROM users WHERE username = ?').get(name) as User | undefined) ?? null;
   }
   setBanned(id: number, banned: boolean) { this.db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, id); }
   /** Suspend a player. The reason is shown to them; they can appeal once within APPEAL_DAYS. */
@@ -164,7 +193,7 @@ export class Store {
     this.db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(await bcrypt.hash(password, 10), userId);
   }
   userByEmail(email: string): User | null {
-    return (this.db.prepare('SELECT id, username, email, banned, created_at FROM users WHERE email = ? AND deleted_at IS NULL').get(email.trim().toLowerCase()) as User | undefined) ?? null;
+    return (this.db.prepare('SELECT id, username, email, banned, created_at, deleted_at, is_guest FROM users WHERE email = ? AND deleted_at IS NULL').get(email.trim().toLowerCase()) as User | undefined) ?? null;
   }
   /** Start a password reset. Returns the secret for the link (only its hash is stored), or null if one was sent
    *  in the last 2 minutes. Older unused links stop working. */
