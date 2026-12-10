@@ -1,5 +1,6 @@
-// Game sounds. "Wood" plays short recorded-style clips made by scripts/make-sounds.py (client/public/sounds);
-// "Soft" is the original set, made in the browser.
+// Game sounds. "Tabletop" (the default) uses JDSherbert's Tabletop Games SFX Pack, trimmed by
+// scripts/make-tabletop-sounds.py (client/public/sounds/tabletop). "Wood" plays clips made by scripts/make-sounds.py
+// (client/public/sounds); Tabletop borrows its start, end and low-time sounds. "Soft" is the original set, made in the browser.
 import { getSettings } from './settings.ts';
 
 export type SoundKind = 'move' | 'capture' | 'castle' | 'check' | 'promote' | 'start' | 'end' | 'lowtime';
@@ -7,13 +8,15 @@ export type SoundKind = 'move' | 'capture' | 'castle' | 'check' | 'promote' | 's
 let ctx: AudioContext | null = null;
 const clips = new Map<string, AudioBuffer>();
 let loading: Promise<void> | null = null;
-const FILES = ['move1', 'move2', 'move3', 'capture', 'castle', 'check', 'promote', 'start', 'end', 'lowtime'];
+const FILES = ['move1', 'move2', 'move3', 'capture', 'castle', 'check', 'promote', 'start', 'end', 'lowtime']
+  .concat(['move1', 'move2', 'capture', 'castle', 'check', 'promote'].map(n => `tabletop/${n}`));
 
 function loadClips() {
   loading ??= Promise.all(FILES.map(async n => {
     try { const r = await fetch(`/sounds/${n}.wav`); clips.set(n, await ctx!.decodeAudioData(await r.arrayBuffer())); } catch { /* falls back to Soft */ }
   })).then(() => {});
 }
+const TABLETOP = new Set<SoundKind>(['move', 'capture', 'castle', 'check', 'promote']);
 // Browsers only allow sound after the first tap or click.
 const unlock = () => {
   ctx ??= new AudioContext();
@@ -60,6 +63,10 @@ export function play(kind: SoundKind) {
   if (s.soundSet === 'soft') return soft(kind, t);
   loadClips();
   const name = kind === 'move' ? `move${1 + Math.floor(Math.random() * 3)}` : kind;
+  if (s.soundSet === 'tabletop' && TABLETOP.has(kind)) {
+    const tt = kind === 'move' ? `tabletop/move${1 + Math.floor(Math.random() * 2)}` : `tabletop/${kind}`;
+    if (clip(tt, t)) return;   // otherwise (sound files not deployed) play Wood
+  }
   if (!clip(name, t)) soft(kind, t);
 }
 

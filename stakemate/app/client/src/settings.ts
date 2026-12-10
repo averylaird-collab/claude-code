@@ -27,20 +27,25 @@ export interface Settings {
   lastMove: boolean;
   animate: boolean;
   sound: boolean;
-  soundSet: 'wood' | 'soft';
+  soundSet: 'tabletop' | 'wood' | 'soft';
+  /** True once the player has chosen a sound style themselves. */
+  soundPicked?: boolean;
   autoQueen: boolean;
   confirmResign: boolean;
 }
-export const DEFAULTS: Settings = { theme: 'system', board: 'sage', pieces: 'classic', coords: true, hints: true, lastMove: true, animate: true, sound: true, soundSet: 'wood', autoQueen: false, confirmResign: true };
+export const DEFAULTS: Settings = { theme: 'system', board: 'sage', pieces: 'classic', coords: true, hints: true, lastMove: true, animate: true, sound: true, soundSet: 'tabletop', autoQueen: false, confirmResign: true };
 
 const KEY = 'sm.settings';
 function load(): Settings {
   try {
-    const v = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') } as Settings;
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // Tabletop became the default after Wood: move anyone still on the old default over once.
+    if (saved.soundSet === 'wood' && !saved.soundPicked) delete saved.soundSet;
+    const v = { ...DEFAULTS, ...saved } as Settings;
     if (!(v.board in BOARDS)) v.board = DEFAULTS.board;
     if (!(v.pieces in PIECES)) v.pieces = DEFAULTS.pieces;
     if (!['system', 'light', 'dark'].includes(v.theme)) v.theme = 'system';
-    if (v.soundSet !== 'soft') v.soundSet = 'wood';
+    if (v.soundSet !== 'soft' && v.soundSet !== 'wood') v.soundSet = 'tabletop';
     return v;
   } catch { return { ...DEFAULTS }; }
 }

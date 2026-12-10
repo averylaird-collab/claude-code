@@ -116,8 +116,8 @@ export function SettingsPage({ me, onSignedOut }: { me: Me; onSignedOut(): void 
               {s.sound && (
                 <div className="sound-set">
                   <div className="seg" role="group" aria-label="Sound style">
-                    {([['wood', 'Wood'], ['soft', 'Soft']] as const).map(([k, label]) => (
-                      <button key={k} type="button" aria-pressed={s.soundSet === k} onClick={() => setSettings({ soundSet: k })}>{label}</button>
+                    {([['tabletop', 'Tabletop'], ['wood', 'Wood'], ['soft', 'Soft']] as const).map(([k, label]) => (
+                      <button key={k} type="button" aria-pressed={s.soundSet === k} onClick={() => setSettings({ soundSet: k, soundPicked: true })}>{label}</button>
                     ))}
                   </div>
                   <div className="sound-try">

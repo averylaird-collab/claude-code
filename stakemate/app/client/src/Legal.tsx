@@ -87,7 +87,7 @@ export function Terms() {
         <li>Classic and Ivory piece images: by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noreferrer">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394" target="_blank" rel="noreferrer">Rfc1394</a> from Wikimedia Commons, via <a href="https://github.com/shaack/cm-chessboard" target="_blank" rel="noreferrer">cm-chessboard</a>; recoloured by Prizemate. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>.</li>
         <li>Fonts: Instrument Serif and Inter Tight (SIL Open Font License).</li>
         <li>Puzzles: the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">Lichess puzzle database</a> (Creative Commons CC0).</li>
-        <li>Game sounds: made for Prizemate.</li>
+        <li>Tabletop game sounds: <a href="https://jdsherbert.itch.io/tabletop-games-sfx-pack" target="_blank" rel="noreferrer">Tabletop Games SFX Pack by JDSherbert</a>. Wood and Soft sounds: made for Prizemate.</li>
       </ul>
     </Doc>
   );

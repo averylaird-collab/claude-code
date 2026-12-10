@@ -4,3 +4,5 @@ data/
 *.db
 *.db-wal
 *.db-shm
+# Made from a licensed sound pack by scripts/make-tabletop-sounds.py; keep out of this public repository.
+client/public/sounds/tabletop/
