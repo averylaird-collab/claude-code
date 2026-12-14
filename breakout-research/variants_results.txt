@@ -1,0 +1,15 @@
+== Backtest 2020-01 .. 2026-10 (Binance perps), python3 -I variants.py <root>
+variant  trades   win gross bp/trade basket bp/day  t@5bp 1st half 2nd half t@10bp
+base       5071   43%          +14.1         +13.5  +2.15    +1.46    +1.61  +0.88
+tp1        5071   53%           +9.6          +9.3  +1.50    +1.35    +0.74  -0.26
+tp2        5071   45%          +14.7         +14.3  +2.64    +1.93    +1.81  +1.22
+be1        5071   37%          +14.8         +14.0  +2.35    +1.84    +1.47  +1.05
+narrow     2549   40%          +13.1         +19.7  +3.00    +2.60    +1.53  +1.98
+wide       2462   47%          +16.2         +18.3  +2.17    +1.37    +1.76  +1.36
+with_on    2485   44%          +17.7         +11.1  +1.13    +0.97    +0.59  +0.20
+against    2583   42%          +10.8          +1.8  -0.64    -1.01    +0.21  -1.65
+early      4740   43%          +14.4         +11.8  +1.67    +1.14    +1.23  +0.43
+hold       5068   31%          +23.3         +23.9  +2.91    +2.15    +1.97  +2.14
+
+== Out of sample Nov 2 .. Nov 30 2026 (hold to Nov 27)
+base    trades  62 win 42% gross +40.1 bp/trade | tp1 47% +27.8 | tp2 42% +34.3 | be1 37% +32.2 | narrow 14 trades -28.0 | wide 48 trades +59.9 | hold 59 trades 39% +56.1
